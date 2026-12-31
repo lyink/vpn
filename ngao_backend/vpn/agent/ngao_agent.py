@@ -8,6 +8,7 @@ people connect from, and it never looks at their traffic.
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -77,7 +78,26 @@ table inet ngao {{
 '''
 
 
-def set_up(address, port):
+def ufw_active():
+    if not shutil.which('ufw'):
+        return False
+    done = subprocess.run(['ufw', 'status'], capture_output=True, text=True)
+    return done.returncode == 0 and 'Status: active' in done.stdout
+
+
+def open_ufw(port, probe_port):
+    """UFW drops forwarded and incoming traffic by default, and a drop in its
+    chains can't be undone from ours. So open the two ports and let traffic
+    from the VPN be forwarded. Our own table still keeps people apart and
+    away from private networks, because a packet has to pass both."""
+    if not ufw_active():
+        return
+    for rule in ([f'{int(port)}/udp'], [f'{int(probe_port)}/tcp'], ['route', 'allow', 'in', 'on', IFACE]):
+        command = ['ufw'] + (rule if rule[0] == 'route' else ['allow'] + rule) + ['comment', 'NgaoVPN']
+        run(*command)
+
+
+def set_up(address, port, probe_port):
     if subprocess.run(['ip', 'link', 'show', IFACE], capture_output=True).returncode:
         run('ip', 'link', 'add', IFACE, 'type', 'wireguard')
     run('ip', 'address', 'flush', 'dev', IFACE)
@@ -86,6 +106,7 @@ def set_up(address, port):
     run('wg', 'set', IFACE, 'listen-port', str(port), 'private-key', KEY_FILE)
     run('ip', 'link', 'set', IFACE, 'up')
     run('nft', '-f', '-', stdin=firewall(address))
+    open_ufw(port, probe_port)
 
 
 KEY = re.compile(r'[A-Za-z0-9+/]{43}=')
@@ -143,9 +164,9 @@ def main():
             answer = sync(body)
             if report:
                 reported = time.monotonic()
-            if (answer['address'], answer['port']) != shape:
-                set_up(answer['address'], answer['port'])
-                shape = (answer['address'], answer['port'])
+            if (answer['address'], answer['port'], answer['probe_port']) != shape:
+                set_up(answer['address'], answer['port'], answer['probe_port'])
+                shape = (answer['address'], answer['port'], answer['probe_port'])
             if probe is None:
                 answer_speed_checks(answer['probe_port'])
                 probe = answer['probe_port']
