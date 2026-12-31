@@ -1,12 +1,16 @@
 package tz.co.ngaovpn.ngao_vpn
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.VpnService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import com.wireguard.config.BadConfigException
+import com.wireguard.config.Config
 import com.wireguard.crypto.KeyPair
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,19 +24,34 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        TunnelController.init(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestPermission" -> requestPermission(result)
+                "requestNotifications" -> {
+                    requestNotifications()
+                    result.success(null)
+                }
                 "newKeys" -> background(result) {
                     val keys = KeyPair()
                     mapOf("private" to keys.privateKey.toBase64(), "public" to keys.publicKey.toBase64())
                 }
                 "up" -> {
-                    val config = call.arguments as String
-                    background(result) { NgaoTunnel.up(applicationContext, config); null }
+                    val args = call.arguments as Map<*, *>
+                    background(result) {
+                        TunnelController.up(
+                            applicationContext,
+                            args["config"] as String,
+                            args["server_id"] as String?,
+                            args["label"] as String? ?: "",
+                            args["lang"] as String? ?: "en",
+                        )
+                        null
+                    }
                 }
-                "down" -> background(result) { NgaoTunnel.down(applicationContext); null }
-                "stats" -> background(result) { NgaoTunnel.stats(applicationContext) }
+                "down" -> background(result) { TunnelController.down(applicationContext); null }
+                "status" -> background(result) { TunnelController.status(applicationContext) }
+                "validate" -> background(result) { validate(call.arguments as String) }
                 "apps" -> background(result) { launcherApps() }
                 "vpnSettings" -> {
                     startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
@@ -41,6 +60,19 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Null when the configuration is usable, otherwise where the problem is,
+     * such as "peer:endpoint". Never the exception text, which can quote keys.
+     */
+    private fun validate(text: String): String? = try {
+        text.byteInputStream().use { Config.parse(it) }
+        null
+    } catch (e: BadConfigException) {
+        "${e.section.name.lowercase()}:${e.location.name.lowercase()}"
+    } catch (e: Exception) {
+        "config:unknown"
     }
 
     private fun requestPermission(result: MethodChannel.Result) {
@@ -53,6 +85,13 @@ class MainActivity : FlutterActivity() {
         pendingPermission = result
         @Suppress("DEPRECATION")
         startActivityForResult(question, PERMISSION_REQUEST)
+    }
+
+    /** Android 13 and later hide the ongoing notification until this is allowed. */
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
     }
 
     @Deprecated("Deprecated in Java")
@@ -75,15 +114,15 @@ class MainActivity : FlutterActivity() {
             .sortedBy { it.getValue("name").lowercase() }
     }
 
-    /** The library's calls can block, so they run one at a time off the main thread. */
+    /** Tunnel calls can block, so they run off the main thread. */
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         worker.execute {
             try {
                 val value = work()
                 main.post { result.success(value) }
             } catch (e: BadConfigException) {
-                // The exception text can quote the configuration, so it isn't passed on.
-                main.post { result.error("config", "Invalid configuration", null) }
+                // The exception text can quote the configuration, so only the place is passed on.
+                main.post { result.error("config", "${e.section.name.lowercase()}:${e.location.name.lowercase()}", null) }
             } catch (e: Exception) {
                 main.post { result.error("tunnel", e.javaClass.simpleName, null) }
             }
@@ -93,6 +132,10 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val CHANNEL = "tz.co.ngaovpn/tunnel"
         const val PERMISSION_REQUEST = 4711
-        val worker = Executors.newSingleThreadExecutor()
+        const val NOTIFICATION_REQUEST = 4712
+
+        // Several at once, so a status read doesn't wait behind a slow connect.
+        // TunnelController itself runs every change one at a time.
+        val worker = Executors.newCachedThreadPool()
     }
 }

@@ -35,7 +35,8 @@ class HomeScreen extends ConsumerWidget {
       VpnError.permission => s.errPermission,
       VpnError.noReply => s.errNoReply,
       VpnError.stopped => s.errStopped,
-      VpnError.config => s.errConfig,
+      VpnError.revoked => s.errRevoked,
+      VpnError.config => vpn.configAt == null ? s.errConfig : s.configAt(vpn.configAt!),
       VpnError.unsupported => s.errUnsupported,
       VpnError.refused => vpn.detail ?? s.genericError,
       VpnError.premiumEnded => s.errPremiumEnded,
@@ -46,7 +47,7 @@ class HomeScreen extends ConsumerWidget {
       VpnPhase.disconnected => (s.disconnected, s.tapOnce, c.ink),
       VpnPhase.connecting => (s.connecting, s.securing, c.goldText),
       VpnPhase.connected => (s.connected, clock(vpn.elapsed), c.accentText),
-      VpnPhase.reconnecting => (s.reconnecting, s.paused, c.goldText),
+      VpnPhase.reconnecting => (s.reconnecting, vpn.waitingForNetwork ? s.waiting : s.paused, c.goldText),
       VpnPhase.offline => (s.offline, s.waiting, c.errorText),
     };
     final (used, unit) = bytes(vpn.rx + vpn.tx);

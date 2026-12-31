@@ -98,6 +98,27 @@ class S {
       'Premium yako imeisha, hivyo seva hii imekukatisha. Chagua seva ya bure au rudia Premium.');
   String get errLimitReached => _('You’ve used today’s free data, so the VPN disconnected. It starts again at midnight, or upgrade to Premium.',
       'Umetumia data ya bure ya leo, hivyo VPN imekatika. Itaanza tena saa sita usiku, au boresha upate Premium.');
+  String get errRevoked => _('Another VPN app took over, or NgaoVPN’s VPN permission was removed. Tap Connect to use NgaoVPN again.',
+      'Programu nyingine ya VPN imechukua nafasi, au ruhusa ya VPN ya NgaoVPN imeondolewa. Gusa Unganisha kutumia NgaoVPN tena.');
+
+  /// [at] is like "peer:endpoint", from the WireGuard library.
+  String configAt(String at) {
+    final parts = at.split(':');
+    const sections = {'interface': '[Interface]', 'peer': '[Peer]'};
+    const keys = {
+      'address': 'Address', 'allowed_ips': 'AllowedIPs', 'dns': 'DNS', 'endpoint': 'Endpoint',
+      'excluded_applications': 'ExcludedApplications', 'included_applications': 'IncludedApplications',
+      'listen_port': 'ListenPort', 'mtu': 'MTU', 'persistent_keepalive': 'PersistentKeepalive',
+      'pre_shared_key': 'PresharedKey', 'private_key': 'PrivateKey', 'public_key': 'PublicKey',
+    };
+    final section = sections[parts.first];
+    final key = parts.length > 1 ? keys[parts[1]] : null;
+    if (section == null || key == null) return errConfig;
+    return _('This VPN configuration isn’t valid. Check the $key line in $section.',
+        'Usanidi huu wa VPN si sahihi. Angalia mstari wa $key kwenye $section.');
+  }
+
+  String get switching => _('Moved to another server', 'Imehamia seva nyingine');
   String get sessionEnded => _('You’ve been signed out. Please sign in again.', 'Umetolewa kwenye akaunti. Tafadhali ingia tena.');
   String get dataToday => _('Today’s data', 'Data ya leo');
   String ofLimit(String used, String limit) => _('$used of $limit', '$used kati ya $limit');

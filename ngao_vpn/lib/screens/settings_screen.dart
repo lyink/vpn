@@ -189,7 +189,9 @@ class ImportScreen extends ConsumerStatefulWidget {
 
 class _ImportScreenState extends ConsumerState<ImportScreen> {
   final _text = TextEditingController();
-  bool _bad = false;
+
+  /// Null while the text looks fine, otherwise what to fix.
+  String? _bad;
 
   @override
   void dispose() {
@@ -198,8 +200,20 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   }
 
   Future<void> _save() async {
-    if (!looksLikeWireGuard(_text.text)) return setState(() => _bad = true);
-    await ref.read(secretsProvider).write(Secrets.imported, _text.text);
+    final s = context.s;
+    final text = _text.text.trim();
+    if (!looksLikeWireGuard(text)) return setState(() => _bad = s.importBad);
+    // The WireGuard library has the last word, so a configuration that
+    // can't connect is refused here, with the line to fix.
+    String? at;
+    try {
+      at = await ref.read(engineProvider).validate(text);
+    } on MissingPluginException {
+      at = null; // No tunnel on this device; the check at connect time still runs
+    }
+    if (!mounted) return;
+    if (at != null) return setState(() => _bad = s.configAt(at!));
+    await ref.read(secretsProvider).write(Secrets.imported, text);
     if (!mounted) return;
     ref.read(settingsProvider.notifier).setUseImported(true);
     Navigator.pop(context);
@@ -228,7 +242,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           minLines: 10,
           maxLines: 16,
           style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-          decoration: InputDecoration(hintText: s.importHint, errorText: _bad ? s.importBad : null),
+          decoration: InputDecoration(hintText: s.importHint, errorText: _bad),
         ),
         const SizedBox(height: 20),
         NgaoButton(s.useThis, onTap: _save),
@@ -250,6 +264,7 @@ class LogsScreen extends ConsumerWidget {
           'connected' => s.connected,
           'reconnecting' => s.reconnecting,
           'disconnected' => s.disconnected,
+          'switching' => s.switching,
           _ => s.genericError,
         };
     return Scaffold(

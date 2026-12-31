@@ -74,37 +74,98 @@ class Backend {
   int count(String key) => calls.where((c) => c == key).length;
 }
 
-/// A tunnel that replies until told to stop.
+/// A tunnel that behaves like TunnelController.kt: it replies until told to
+/// stop, reports Reconnecting after 20 polls with nothing coming back (the app
+/// polls once a second), and counts a failed try every 5 polls after that.
 class FakeEngine implements VpnEngine {
-  bool isUp = false, replying = true;
-  int rx = 0, tx = 0, ups = 0;
-  String? lastConfig;
+  FakeEngine({this.upDelay = Duration.zero, TunnelStatus? running}) {
+    if (running != null) {
+      _state = running.state;
+      rx = running.rx;
+      tx = running.tx;
+      since = running.since;
+      serverId = running.serverId;
+      reason = running.reason;
+    }
+  }
+
+  final Duration upDelay;
+  bool replying = true, network = true, permission = true;
+
+  /// Servers that never answer.
+  final dead = <String>{};
+
+  /// What validate() says is wrong, such as "peer:endpoint".
+  String? invalidAt;
+  int rx = 0, tx = 0, ups = 0, downs = 0, attempts = 0;
+  String? lastConfig, serverId, reason;
+  DateTime? since;
+  final calls = <String>[];
+  TunnelState _state = TunnelState.down;
+  int _silent = 0;
+
+  bool get isUp => _state != TunnelState.down;
+
+  /// Another VPN app, the system, or Disconnect in the notification.
+  void closeFromOutside(String why) {
+    _state = TunnelState.down;
+    reason = why;
+  }
 
   @override
-  Future<bool> requestPermission() async => true;
+  Future<bool> requestPermission() async => permission;
+  @override
+  Future<void> requestNotifications() async {}
   @override
   Future<({String privateKey, String publicKey})> newKeys() async =>
       (privateKey: 'cHJpdmF0ZQ==', publicKey: 'cHVibGlj');
   @override
-  Future<void> up(String wgQuickConfig) async {
+  Future<void> up(String wgQuickConfig, {String? serverId, String label = '', String lang = 'en'}) async {
+    calls.add('up $serverId');
+    if (upDelay > Duration.zero) await Future<void>.delayed(upDelay);
     lastConfig = wgQuickConfig;
+    this.serverId = serverId;
     ups++;
-    isUp = true;
-    rx = 1000;
-    tx = 1000;
+    _state = TunnelState.connecting;
+    reason = null;
+    attempts = 0;
+    _silent = 0;
+    since = DateTime(2026, 12, 31, 10);
+    // Like the library: nothing counted until the first handshake.
+    rx = 0;
+    tx = 0;
   }
 
   @override
-  Future<void> down() async => isUp = false;
+  Future<void> down() async {
+    calls.add('down');
+    downs++;
+    _state = TunnelState.down;
+    reason = null;
+    since = null;
+  }
+
   @override
-  Future<TunnelStats> stats() async {
+  Future<TunnelStatus> status() async {
     if (isUp) {
       tx += 2000;
-      if (replying) rx += 5000;
+      if (replying && !dead.contains(serverId)) {
+        rx += 5000;
+        _silent = 0;
+        _state = TunnelState.up;
+        attempts = 0;
+      } else if (++_silent >= 20) {
+        _state = TunnelState.reconnecting;
+        if ((_silent - 20) % 5 == 4 && network) attempts++;
+      }
     }
-    return TunnelStats(up: isUp, rx: rx, tx: tx);
+    return TunnelStatus(
+        state: _state, rx: rx, tx: tx, since: since, serverId: serverId, reason: reason,
+        attempts: attempts, network: network, selfExcluded: true, address: isUp ? '10.8.0.2' : null);
   }
 
+  @override
+  Future<String?> validate(String wgQuickConfig) async => invalidAt;
   @override
   Future<List<InstalledApp>> apps() async => const [];
   @override

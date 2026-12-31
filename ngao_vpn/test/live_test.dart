@@ -135,36 +135,6 @@ void main() {
       expect(find.text('Free'), findsOneWidget, reason: 'The plan chip follows the account');
     });
 
-    testWidgets('when the tunnel blocks the check, it asks outside the tunnel', (tester) async {
-      final engine = FakeEngine(), clock = TestClock();
-      final backend = Backend({'POST /servers/*/config/': answer('config_ok')});
-      await openApp(tester, backend, engine: engine, clock: clock);
-      await connect(tester);
-      Answer blockedWhileUp(String name) => (r) => engine.isUp ? noNetwork(r) : answer(name)(r);
-      backend.routes['GET /me/'] = blockedWhileUp('me_free');
-      backend.routes['GET /usage/'] = blockedWhileUp('usage_over');
-      engine.replying = false;
-      await tick(tester, clock, 30);
-      expect(find.text('Reconnecting'), findsOneWidget, reason: 'The check through the tunnel got no answer');
-      await tick(tester, clock, 40);
-      expect(engine.isUp, isFalse);
-      expect(find.textContaining('so the VPN disconnected'), findsOneWidget);
-    });
-
-    testWidgets('when access is fine but the link is dead, it connects again', (tester) async {
-      final engine = FakeEngine(), clock = TestClock();
-      final backend = Backend({'POST /servers/*/config/': answer('config_ok')});
-      await openApp(tester, backend, engine: engine, clock: clock);
-      await connect(tester);
-      backend.routes['GET /me/'] = (r) => engine.isUp ? noNetwork(r) : answer('me_free')(r);
-      engine.replying = false;
-      await tick(tester, clock, 62);
-      engine.replying = true;
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-      expect(engine.ups, 2);
-      expect(find.text('Connected'), findsOneWidget);
-    });
   });
 
   group('Session', () {

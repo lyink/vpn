@@ -1,11 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Watching Wi-Fi and mobile data, to reconnect after a change. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The ongoing VPN notification. Android lists VPN apps under systemExempted. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- The tunnel library adds its own VpnService. Backups are off so that
-         WireGuard keys never leave the phone. -->
+    <!-- The tunnel library adds its own VpnService, which supports always-on
+         VPN. Backups are off so that WireGuard keys and the saved
+         configuration never leave the phone. -->
     <application
         android:label="NgaoVPN"
-        android:name="${applicationName}"
+        android:name=".NgaoApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
         <activity
@@ -25,6 +32,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Keeps the tunnel running with the screen off or the app closed. -->
+        <service
+            android:name=".TunnelService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
