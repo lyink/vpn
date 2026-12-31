@@ -162,7 +162,17 @@ inns srv ip link del ngao0   # As after a reboot
 start_agent
 sleep 4
 test "$(ip netns pids $P-srv | wc -l)" = 1 && ok "only one agent runs" || bad "more than one agent runs in srv"
-check "after a restart with the panel still down, the agent restores the peers" inns c1 ping -c 3 -W 2 10.99.0.1
+diag() {  # What the server looks like, without keys ("wg show" hides preshared keys)
+    echo "      --- agent log"; tail -8 "$WORK/agent.log" | sed 's/^/      /'
+    echo "      --- srv"; inns srv ip -br addr show ngao0 | sed 's/^/      /'
+    inns srv wg show ngao0 | grep -vE "private key|preshared" | sed 's/^/      /'
+    echo "      --- c1"; inns c1 wg show wg0 | grep -E "handshake|transfer|endpoint" | sed 's/^/      /'
+}
+if inns c1 ping -c 3 -W 2 10.99.0.1 >/dev/null 2>&1; then
+    ok "after a restart with the panel still down, the agent restores the peers"
+else
+    bad "after a restart with the panel still down, the agent restores the peers"; diag
+fi
 seen=$(web c1 203.0.113.10)
 [ "$seen" = "from 198.51.100.1" ] && ok "and the internet works again" || bad "internet after restart (got: ${seen:-nothing})"
 grep -q "Restored 1 peers" "$WORK/agent.log" && ok "the agent says it restored from its saved copy" || bad "restore message"
