@@ -143,8 +143,13 @@ def apply(peers, port):
 
 
 def answer_speed_checks(port):
-    """Accepts and closes connections, so that the app can time them."""
-    listener = socket.create_server(('', port), backlog=128)
+    """Accepts and closes connections, so that the app can time them. A busy
+    port only costs the response-time check, never the VPN itself."""
+    try:
+        listener = socket.create_server(('', port), backlog=128)
+    except OSError as e:
+        print(f'Response-time port {port} is busy, so the app will show no time for this server: {e}', flush=True)
+        return
 
     def loop():
         while True:

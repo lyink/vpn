@@ -26,7 +26,13 @@ pids=()
 
 cleanup() {
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null; done
-    for ns in wan srv c1 c2; do ip netns del $P-$ns 2>/dev/null; done
+    # Anything still running inside the namespaces goes too, then the namespaces.
+    for ns in wan srv c1 c2; do ip netns pids $P-$ns 2>/dev/null | xargs -r kill 2>/dev/null; done
+    sleep 0.5
+    for ns in wan srv c1 c2; do
+        ip netns pids $P-$ns 2>/dev/null | xargs -r kill -9 2>/dev/null
+        ip netns del $P-$ns 2>/dev/null
+    done
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -68,7 +74,8 @@ for h, p in [('203.0.113.10', 80), ('203.0.113.10', 25), ('192.168.77.1', 80)]:
     threading.Thread(target=serve, args=(h, p), daemon=True).start()
 threading.Event().wait()
 EOF
-inns wan python3 "$WORK/listen.py" & pids+=($!)
+# Background programs start with ip netns exec itself, not a function, so $! is the program.
+ip netns exec $P-wan python3 "$WORK/listen.py" & pids+=($!)
 
 # --- The panel and the two phones' keys ---
 python3 -c "import secrets; print(secrets.token_urlsafe(24))" >"$WORK/token"
@@ -85,16 +92,21 @@ open(f'{work}/peers.json', 'w').write(json.dumps(peers))
 EOF
 }
 peers c1 c2
-inns wan python3 "$HERE/panel.py" 198.51.100.254 "$WORK" & PANEL=$!; pids+=($PANEL)
+start_panel() { ip netns exec $P-wan python3 "$HERE/panel.py" 198.51.100.254 "$WORK" & PANEL=$!; pids+=($PANEL); }
+start_panel
 sleep 1
 
 # --- The agent ---
-agent() {
-    inns srv env NGAO_URL=http://198.51.100.254:8000 NGAO_TOKEN="$(cat "$WORK/token")" NGAO_NO_UFW=1 \
-        NGAO_KEY_FILE="$WORK/server.key" NGAO_STATE_FILE="$WORK/state.json" python3 -u "$AGENT" "$@"
+AGENT_ENV=(env NGAO_URL=http://198.51.100.254:8000 "NGAO_TOKEN=$(cat "$WORK/token")" NGAO_NO_UFW=1
+           "NGAO_KEY_FILE=$WORK/server.key" "NGAO_STATE_FILE=$WORK/state.json")
+agent() { ip netns exec $P-srv "${AGENT_ENV[@]}" python3 -u "$AGENT" "$@"; }
+start_agent() {
+    ip netns exec $P-srv "${AGENT_ENV[@]}" python3 -u "$AGENT" >>"$WORK/agent.log" 2>&1 &
+    AGENT_PID=$!; pids+=($AGENT_PID)
 }
+stop_agent() { kill $AGENT_PID; wait $AGENT_PID 2>/dev/null; }
 inns srv sysctl -qw net.ipv4.ip_forward=1
-agent >"$WORK/agent.log" 2>&1 & AGENT_PID=$!; pids+=($AGENT_PID)
+start_agent
 for _ in $(seq 20); do inns srv wg show ngao0 peers 2>/dev/null | grep -q . && break; sleep 0.5; done
 check "the agent brought up ngao0 with the panel's two peers" test "$(inns srv wg show ngao0 peers | wc -l)" = 2
 SERVER_PUB=$(inns srv wg show ngao0 public-key)
@@ -143,12 +155,13 @@ refuse "a removed phone loses access" inns c2 ping -c 2 -W 2 10.99.0.1
 check "the other phone keeps working" inns c1 ping -c 2 -W 2 10.99.0.1
 
 # --- Panel down: phones stay connected, and a restart brings them back ---
-kill $PANEL; sleep 4
+kill $PANEL; wait $PANEL 2>/dev/null; sleep 4
 check "with the panel down, c1 stays connected" inns c1 ping -c 2 -W 2 10.99.0.1
-kill $AGENT_PID; sleep 1
+stop_agent
 inns srv ip link del ngao0   # As after a reboot
-agent >>"$WORK/agent.log" 2>&1 & AGENT_PID=$!; pids+=($AGENT_PID)
+start_agent
 sleep 4
+test "$(ip netns pids $P-srv | wc -l)" = 1 && ok "only one agent runs" || bad "more than one agent runs in srv"
 check "after a restart with the panel still down, the agent restores the peers" inns c1 ping -c 3 -W 2 10.99.0.1
 seen=$(web c1 203.0.113.10)
 [ "$seen" = "from 198.51.100.1" ] && ok "and the internet works again" || bad "internet after restart (got: ${seen:-nothing})"
@@ -156,14 +169,14 @@ grep -q "Restored 1 peers" "$WORK/agent.log" && ok "the agent says it restored f
 check "the saved copy can only be read by root" test "$(stat -c %a "$WORK/state.json")" = 600
 
 # --- An agent restart doesn't interrupt anyone ---
-inns c1 ping -i 0.2 -c 40 -W 1 10.99.0.1 >"$WORK/ping.txt" 2>&1 & PING=$!
-sleep 1; kill $AGENT_PID; agent >>"$WORK/agent.log" 2>&1 & AGENT_PID=$!; pids+=($AGENT_PID)
+ip netns exec $P-c1 ping -i 0.2 -c 40 -W 1 10.99.0.1 >"$WORK/ping.txt" 2>&1 & PING=$!
+sleep 1; stop_agent; start_agent
 wait $PING
 lost=$(grep -oE '[0-9]+% packet loss' "$WORK/ping.txt" | grep -oE '^[0-9]+')
 [ "${lost:-100}" -le 5 ] && ok "restarting the agent loses no traffic (${lost}% lost)" || bad "agent restart lost ${lost}% of pings"
 
 # --- --check ---
-inns wan python3 "$HERE/panel.py" 198.51.100.254 "$WORK" & pids+=($!); sleep 1
+start_panel; sleep 1
 agent --check >"$WORK/check.txt" 2>&1
 cat "$WORK/check.txt" | sed 's/^/      /'
 if grep -qF "$(cat "$WORK/token")" "$WORK/check.txt" || grep -qF "$(cat "$WORK/server.key")" "$WORK/check.txt"; then
