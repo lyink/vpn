@@ -12,7 +12,8 @@ command -v apt-get >/dev/null || { echo "This script needs Debian or Ubuntu."; e
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -yq wireguard-tools nftables iproute2 python3 curl
+# --no-upgrade: on a machine that runs other things, don't touch what is there.
+apt-get install -yq --no-upgrade wireguard-tools nftables iproute2 python3 curl
 
 cat >/etc/sysctl.d/60-ngao.conf <<'EOF'
 net.ipv4.ip_forward = 1
@@ -25,6 +26,15 @@ curl -fsSL "$URL/agent/ngao_agent.py" -o /usr/local/lib/ngao_agent.py.new
 python3 -m py_compile /usr/local/lib/ngao_agent.py.new
 mv /usr/local/lib/ngao_agent.py.new /usr/local/lib/ngao_agent.py
 ( umask 077; printf 'NGAO_URL=%s\nNGAO_TOKEN=%s\n' "$URL" "$NGAO_TOKEN" >/etc/ngao/agent.env )
+
+# "sudo ngao-check" reports what works and how to fix what doesn't. It prints no keys or tokens.
+cat >/usr/local/bin/ngao-check <<'EOF'
+#!/bin/sh
+set -a
+. /etc/ngao/agent.env
+exec /usr/bin/python3 /usr/local/lib/ngao_agent.py --check
+EOF
+chmod 755 /usr/local/bin/ngao-check
 
 cat >/etc/systemd/system/ngao-agent.service <<'EOF'
 [Unit]
@@ -49,5 +59,8 @@ systemctl enable -q ngao-agent
 systemctl restart ngao-agent
 sleep 5
 systemctl is-active -q ngao-agent || { journalctl -u ngao-agent -n 20 --no-pager; exit 1; }
+echo
+/usr/local/bin/ngao-check || true
+echo
 echo "Done. This server should show as online in the panel within a few seconds."
-echo "If your host has a firewall, open the UDP and TCP ports shown in the panel."
+echo "The agent opens UFW itself. Any other firewall, or your host's, must allow the UDP and TCP ports shown in the panel."
