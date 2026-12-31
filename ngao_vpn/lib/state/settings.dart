@@ -140,6 +140,11 @@ class AccountNotifier extends Notifier<Account?> {
   Future<void> refresh() async {
     final api = ref.read(repositoryProvider);
     if (api is DemoRepository) return;
+    // An account kept from the demo, or a token lost in a restore: sign in again.
+    if (await ref.read(secretsProvider).read(Secrets.token) == null) {
+      if (ref.mounted && state != null) clear();
+      return;
+    }
     try {
       final account = await api.me();
       if (ref.mounted && state != null) set(account);

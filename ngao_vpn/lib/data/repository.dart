@@ -75,7 +75,9 @@ class ApiRepository implements Repository {
       data = null;
     }
     if (response.statusCode >= 200 && response.statusCode < 300) return data;
-    if (response.statusCode == 401 && token != null) onSessionEnded?.call();
+    // Any 401 outside sign-in means this phone has no working session, even
+    // when the token went missing, as after a backup restore.
+    if (response.statusCode == 401 && !path.startsWith('/auth/')) onSessionEnded?.call();
     throw ApiException(response.statusCode, data is Map ? data['detail']?.toString() : null);
   }
 

@@ -150,10 +150,15 @@ void main() {
     expect((e.status, e.message), (401, 'Please sign in again.'));
     expect(ended, 1);
 
-    await secrets.delete(Secrets.token);
     backend.routes['POST /auth/login/'] = (_) => json(401, {'detail': 'x'});
     await refusal(api.loginEmail('a@b.co', 'x'));
-    expect(ended, 1, reason: 'No token was sent, so there was no session to end');
+    expect(ended, 1, reason: 'A refused sign-in is not an ended session');
+
+    // A saved account whose token went missing must still end up at sign-in.
+    await secrets.delete(Secrets.token);
+    await refusal(api.me());
+    expect(ended, 2);
+    expect(backend.auth.last, isNull);
   });
 
   test('offline is told apart from a refusal', () async {
