@@ -66,6 +66,47 @@ into the server. If the panel is down, connected people stay connected.
 It also keeps people on the VPN apart from each other and from private networks,
 and blocks outgoing mail on port 25.
 
+- **Check a server:** `sudo ngao-check` reports the interface, port, forwarding,
+  NAT, isolation, port 25, UFW, boot start, panel access, token and clock, with
+  a fix for each failure. It prints no keys or tokens. install.sh runs it at the end.
+- **Restarts:** the agent keeps the panel's last answer in `/etc/ngao/state.json`
+  (root only) and brings those peers back on start, before asking the panel.
+  Restarting the agent doesn't interrupt anyone (tested: 60 of 60 pings got
+  through on a connected phone).
+- **UFW:** when UFW is on, the agent opens the WireGuard and response-time ports
+  and allows forwarding from `ngao0`. Its own nftables table `inet ngao` still
+  does the isolation. Any other firewall must allow the two ports.
+- **Machines that run other things:** install.sh installs with `--no-upgrade`
+  and changes only: `/etc/sysctl.d/60-ngao.conf` (forwarding), `/etc/ngao/`,
+  `/usr/local/lib/ngao_agent.py`, `/usr/local/bin/ngao-check`, the
+  `ngao-agent` service, the `inet ngao` nftables table and, with UFW, three
+  UFW rules marked NgaoVPN. Don't enable `nftables.service` if its
+  `/etc/nftables.conf` starts with `flush ruleset`: on boot it would wipe these
+  rules and UFW's.
+- **Test without a phone:** `sudo bash tests/netns/run.sh` runs real WireGuard,
+  the agent, one server and two clients in network namespaces, and removes it
+  all at the end. It changes nothing outside those namespaces.
+
+To remove a server's NgaoVPN parts:
+
+```
+sudo systemctl disable --now ngao-agent
+sudo ip link del ngao0; sudo nft delete table inet ngao
+sudo ufw status numbered        # then: sudo ufw delete <n> for each NgaoVPN rule
+sudo rm -rf /etc/ngao /usr/local/lib/ngao_agent.py /usr/local/bin/ngao-check \
+    /etc/systemd/system/ngao-agent.service /etc/sysctl.d/60-ngao.conf
+sudo sysctl -w net.ipv4.ip_forward=0 net.ipv6.conf.all.forwarding=0   # only if nothing else needs it
+```
+
+The test setup on 23.238.90.61 also added: user `ngaovpn`, `/srv/ngaovpn`, the
+`ngaovpn` service (gunicorn on 127.0.0.1:8020), PostgreSQL role and database
+`ngaovpn`, the nginx site `ngaovpn` and the certificate for
+vpn.thevisiontrader.com. Remove them with `systemctl disable --now ngaovpn`,
+`rm /etc/nginx/sites-enabled/ngaovpn` and `nginx -t && systemctl reload nginx`,
+`sudo -u postgres dropdb ngaovpn; sudo -u postgres dropuser ngaovpn`,
+`certbot delete --cert-name vpn.thevisiontrader.com`, `userdel ngaovpn` and
+`rm -rf /srv/ngaovpn`.
+
 ## Connect the app
 
 ```

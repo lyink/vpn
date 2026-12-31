@@ -84,11 +84,43 @@ server's agent reaches the panel through `PUBLIC_URL`, so the tunnel address wor
   Premium or today's free data is the cause.
 - **Access ends while connected:** the server drops the phone. The app notices
   when the link stalls or when the daily figure reaches the limit, disconnects
-  and says why. If the stalled tunnel swallows the check, after 60 seconds it
-  closes the tunnel and asks over the normal network. Your traffic isn't flowing
-  through a stalled tunnel anyway, but during that check apps can use the normal
-  connection unless Android's "Block connections without VPN" is on.
+  and says why. Its own calls go around the tunnel (below), so the check gets
+  through even when the tunnel is stalled.
 - **Any 401:** disconnects, forgets the token, and opens sign-in with a message.
+
+## How the tunnel works on Android
+
+`android/app/src/main/kotlin/tz/co/ngaovpn/ngao_vpn/`:
+
+| File | What it does |
+| --- | --- |
+| `TunnelController.kt` | Owns the one tunnel, kept by the process, not the screen. Every connect and disconnect runs on one thread in the order asked, so fast taps end in the state chosen last. Watches for stalls (bytes out, none back for 20 s) and opens the tunnel again, waiting 5 s, 10 s, 20 s … up to 5 min between tries. A new network makes it try at once. Opening it again looks the server's address up again. |
+| `TunnelService.kt` | Foreground service of type `systemExempted` (Android's type for VPN apps), with the ongoing notification: server, status and Disconnect, in English or Kiswahili. Keeps the VPN running with the screen off or the app swiped away. |
+| `ConfigStore.kt` | The last configuration, encrypted with an AES key in the Android Keystore, in `noBackupFilesDir`. Always-on VPN uses it to connect after a restart without the app. |
+| `NgaoApplication.kt` | Answers Android's always-on start (`GoBackend.setAlwaysOnCallback`). |
+| `MainActivity.kt` | The method channel for `lib/vpn/vpn_engine.dart`. |
+
+The app's Dart side reads the tunnel's state on opening (`status`), so a tunnel
+started earlier, or by always-on, shows as Connected with its server, start time
+and data. After 3 failed tries, and only with Automatic server on, it moves to
+the fastest other allowed server it hasn't tried. Moving needs a new
+configuration from the API, so it happens only while the app is running.
+
+**This app is outside its own tunnel** (`ExcludedApplications`). API calls and
+response-time checks then measure the real path and still work when the tunnel
+stalls. They go to the same server as the tunnel, so nothing new is revealed.
+Tested on a Pixel 7 (Android 17): it also works in lockdown ("Block connections
+without VPN"), because Android exempts the VPN app itself. The other options
+were protecting each socket (Dart's HTTP client can't) or keeping everything in
+the tunnel (wrong response times, and no API while stalled).
+
+**Defaults from the WireGuard library:** MTU 1280. On Airtel LTE, 1280-byte
+packets passed the tunnel unfragmented, and the server clamps TCP MSS, so it is
+left at that. With the default route as the only route, IPv4 and IPv6 both go
+into the tunnel; a server without IPv6 drops it, so it doesn't leak.
+
+Logs (`adb logcat -s NgaoTunnel`) hold states and reasons only, never a key,
+a token or a configuration.
 - **Back on screen:** the account, today's data and the server list are fetched
   again, at most once a minute.
 
@@ -107,7 +139,7 @@ server's agent reaches the panel through `PUBLIC_URL`, so the tunnel address wor
 | --- | --- |
 | Payments | Google Play Billing and StoreKit, plus receipt checks on the server. With a backend, Buy says payments aren't available. Prices come from the backend's plans. |
 | Google and Apple sign-in | Their SDKs and your keys. The buttons show in the demo only. |
-| VPN on iOS | A Network Extension and Apple's entitlement. The rest of the app works there. |
+| VPN on iOS | Not started. See "What iOS would need" below. The rest of the app works there. |
 | Public Wi-Fi and start-up connection | Android background work. Both are greyed out in Settings. |
 | Backend messages in Kiswahili | The backend's error texts are English only, so a refusal shows in English. |
 | Kill switch | Android provides it. The row opens the system's VPN settings. |
@@ -115,3 +147,50 @@ server's agent reaches the panel through `PUBLIC_URL`, so the tunnel address wor
 
 Before Google Play: use an organization account, fill in the VpnService
 declaration, and check TCRA's rules on VPNs.
+
+## Test on a real phone
+
+With USB debugging on and the app built against your backend (see above):
+
+```
+adb devices                                   # the phone's id
+adb logcat -s NgaoTunnel                      # the tunnel's states, live
+adb shell dumpsys connectivity | grep "VPN:tz.co.ngaovpn"   # VPN up, its DNS, MTU and which apps it covers
+adb shell ping -c 3 9.9.9.9                   # traffic through the tunnel (adb's shell is covered)
+adb shell cmd connectivity airplane-mode enable    # and disable
+adb shell svc wifi enable                     # and disable
+```
+
+On the server: `sudo ngao-check`, and `sudo wg show ngao0 latest-handshakes`.
+If the computer uses the phone's hotspot, network tests also cut the computer off.
+
+| Check | How | Expect |
+| --- | --- | --- |
+| Public IP | Open ipinfo.io in the phone's browser, connected | The server's address |
+| DNS leak | dnsleaktest.com, extended test | Only the resolvers in the tunnel (1.1.1.1, 9.9.9.9, or your custom DNS) |
+| IPv6 leak | test-ipv6.com | No IPv6 address, or the server's if it has IPv6 |
+| Wi-Fi to mobile data and back | Turn Wi-Fi off and on while browsing | Stays Connected, or Reconnecting for a few seconds, with no tap |
+| Airplane mode | On for 20 s, then off | Back to Connected with no tap |
+| Screen off for an hour | Lock the phone, unplugged | Still connected; the notification shows the time |
+| App swiped away | Recents, swipe it away | VPN and notification stay; reopening shows Connected |
+| Phone restart | With Always-on VPN on | Connects before the app is opened |
+| Lockdown | "Block connections without VPN" on, then Disconnect | No app has internet until you connect again |
+| Another VPN app | Connect another VPN | NgaoVPN shows Disconnected and says why |
+| Server restart | `sudo reboot` on the server | The phone shows Reconnecting, then Connected, with no tap |
+| Split tunneling | Set an app to Direct, reconnect | That app's UID is missing from the VPN's `Uids` in dumpsys |
+| Large pages | Open a big site on mobile data | Loads without stalling |
+
+## What iOS would need
+
+Not started. It would need:
+
+- A Network Extension target (`NEPacketTunnelProvider`) running WireGuardKit
+  (wireguard-apple), and the app and extension sharing an App Group for the
+  configuration and status.
+- Apple's Network Extension entitlement (packet tunnel provider) on the App ID,
+  with a paid developer account, and VPN use declared in App Store review.
+- `NETunnelProviderManager` in the app to install, start and stop the profile,
+  and On Demand rules for always-on. iOS shows its own VPN status, so there is
+  no notification to build.
+- The configuration in the shared Keychain, not in the app's files.
+- The method channel in `lib/vpn/vpn_engine.dart` answered from Swift.
