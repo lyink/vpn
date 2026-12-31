@@ -1,0 +1,6 @@
+{
+ "status": 403,
+ "body": {
+  "detail": "You’ve used today’s free data. It starts again at midnight, or upgrade to Premium."
+ }
+}

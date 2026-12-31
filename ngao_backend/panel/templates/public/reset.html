@@ -1,0 +1,7 @@
+{% extends 'panel/_doc.html' %}{% load ngao %}
+{% block title %}New password{% endblock %}
+{% block body %}<div class="door"><div><div class="brand">{% mark 33 %}<span>Ngao<b>VPN</b></span></div>
+{% if validlink %}<h1>Choose a new password</h1><p class="soft">Chagua nenosiri jipya</p><form method="post" novalidate>{% csrf_token %}<input type="hidden" autocomplete="username" value="{{ form.user.email }}">
+<div class="field"><label for="id_new_password1">New password / Nenosiri jipya</label>{{ form.new_password1 }}<small>At least 10 characters. / Angalau herufi 10.</small>{% for e in form.new_password1.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+<div class="field"><label for="id_new_password2">Again / Rudia</label>{{ form.new_password2 }}{% for e in form.new_password2.errors %}<span class="error">{{ e }}</span>{% endfor %}</div><button class="button main">Save / Hifadhi</button></form>
+{% else %}<h1>This link has ended</h1><p class="soft">Ask for a new one from the sign-in screen. / Omba kiungo kipya kwenye skrini ya kuingia.</p>{% endif %}</div></div>{% endblock %}

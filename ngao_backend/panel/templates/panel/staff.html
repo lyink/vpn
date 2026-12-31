@@ -1,0 +1,9 @@
+{% extends 'panel/base.html' %}
+{% block title %}Staff{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Staff</h1><p>Support helps people and removes devices. Managers also handle servers, plans, payments and pages. Owners can do everything.</p></div></div>
+<div class="scroll"><table><thead><tr><th>Person</th><th>Role</th><th></th></tr></thead><tbody>{% for p in people %}<tr><td class="name">{{ p }}<small>{{ p.email }}</small></td>
+{% if p == user %}<td>{{ p.get_role_display }}</td><td class="right soft">You</td>{% else %}<td><form method="post" action="{% url 'panel:staff_role' p.pk %}">{% csrf_token %}<select name="role" data-submit aria-label="Role for {{ p }}">{% for id, name in p.ROLES %}<option value="{{ id }}"{% if id == p.role %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form></td>
+<td class="right"><form method="post" action="{% url 'panel:staff_role' p.pk %}" data-confirm="Remove {{ p }} from the staff? They can no longer open this panel." data-action="Remove">{% csrf_token %}<input type="hidden" name="role" value=""><button class="button small">Remove</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+<section class="section"><h2>Add someone</h2><form method="post" class="fields" novalidate>{% csrf_token %}{% for f in form %}{% include 'panel/_field.html' %}{% endfor %}<div><button class="button main">Add to staff</button></div></form></section>
+{% endblock %}

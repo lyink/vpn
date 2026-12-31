@@ -1,0 +1,1 @@
+<span class="tag {{ s.status }}">{% if s.status == 'online' %}Online{% elif s.status == 'offline' %}Offline{% elif s.status == 'new' %}Waiting for agent{% else %}Turned off{% endif %}</span>{% if s.simulated %}<small>Example, not a real machine</small>{% endif %}

@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "token": "REDACTED",
+  "account": {
+   "name": "",
+   "email": null,
+   "phone": null,
+   "premium": false,
+   "premium_expires": null
+  }
+ }
+}

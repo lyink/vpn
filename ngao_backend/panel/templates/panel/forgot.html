@@ -1,0 +1,6 @@
+{% extends 'panel/_doc.html' %}{% load ngao %}
+{% block title %}Reset password{% endblock %}
+{% block body %}<div class="door"><div><div class="brand">{% mark 33 %}<span>Ngao<b>VPN</b></span></div>
+{% if sent %}<h1>Check your email</h1><p class="soft">If that address has an account, a link is on its way. It works for 3 hours.</p>
+{% else %}<h1>Reset your password</h1><form method="post" novalidate>{% csrf_token %}{% for f in form %}{% include 'panel/_field.html' %}{% endfor %}<button class="button main">Send link</button></form>{% endif %}
+<p class="after"><a href="{% url 'panel:login' %}">Back to sign-in</a></p></div></div>{% endblock %}

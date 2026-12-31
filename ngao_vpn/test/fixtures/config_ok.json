@@ -1,0 +1,20 @@
+{
+ "status": 200,
+ "body": {
+  "addresses": [
+   "10.8.0.2/32"
+  ],
+  "dns": [
+   "1.1.1.1",
+   "9.9.9.9"
+  ],
+  "server_public_key": "REDACTED",
+  "preshared_key": "REDACTED",
+  "endpoint": "fx1.example.com:51820",
+  "allowed_ips": [
+   "0.0.0.0/0",
+   "::/0"
+  ],
+  "keepalive": 25
+ }
+}

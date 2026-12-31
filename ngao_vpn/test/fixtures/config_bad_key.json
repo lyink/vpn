@@ -1,0 +1,6 @@
+{
+ "status": 400,
+ "body": {
+  "detail": "This phone sent a key we can’t use. Reinstall the app."
+ }
+}

@@ -1,0 +1,17 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}People{% endblock %}
+{% block main %}
+<div class="head"><h1>People</h1><p class="num">{{ page.paginator.count|intcomma }} found</p></div>
+<div class="filters">
+  <nav class="tabs" aria-label="Show">{% for id, name in filters %}<a href="?show={{ id }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if id == show %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+  <form class="search" role="search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="Name, phone, email or number" aria-label="Search people">{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}</form>
+</div>
+{% if page %}<div class="scroll"><table><thead><tr><th>Person</th><th>Contact</th><th>Plan</th><th>Joined</th><th>Last seen</th></tr></thead><tbody>
+{% for u in page %}<tr>
+  <td><a href="{% url 'panel:person' u.pk %}">{{ u }}</a>{% if u.is_staff %}<small>{{ u.get_role_display }}</small>{% endif %}</td>
+  <td class="num">{{ u.phone|default:'' }}{% if u.email %}<small>{{ u.email }}</small>{% endif %}{% if not u.phone and not u.email %}<span class="soft">None</span>{% endif %}</td>
+  <td>{% if not u.is_active %}<span class="tag suspended">Suspended</span>{% elif u.is_premium %}<span class="tag premium">Premium</span><small>until {{ u.premium_until|date:'j M Y' }}</small>{% elif u.is_guest %}<span class="tag guest">Guest</span>{% else %}<span class="tag free">Free</span>{% endif %}</td>
+  <td class="nowrap">{{ u.joined|date:'j M Y' }}</td><td class="nowrap">{{ u.last_seen|date:'j M Y'|default:'Never' }}</td>
+</tr>{% endfor %}</tbody></table></div>{% include 'panel/_pages.html' %}
+{% else %}<p class="empty"><strong>No one matches</strong>Try part of a name or the last digits of a phone number.</p>{% endif %}
+{% endblock %}

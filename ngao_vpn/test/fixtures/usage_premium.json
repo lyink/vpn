@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "body": {
+  "today": 123456789,
+  "daily_limit": null
+ }
+}

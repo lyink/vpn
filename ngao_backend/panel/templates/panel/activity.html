@@ -1,0 +1,6 @@
+{% extends 'panel/base.html' %}
+{% block title %}Activity{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Activity</h1><p>What staff have changed.</p></div></div>
+{% if page %}<div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>{% for a in page %}<tr><td class="nowrap">{{ a.created|date:'j M Y, H:i' }}</td><td class="name">{{ a.staff_name }}</td><td>{{ a.text }}</td></tr>{% endfor %}</tbody></table></div>{% include 'panel/_pages.html' %}{% else %}<p class="empty">Nothing has changed yet.</p>{% endif %}
+{% endblock %}

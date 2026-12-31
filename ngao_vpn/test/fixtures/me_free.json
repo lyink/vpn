@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "name": "Fixture Free",
+  "email": null,
+  "phone": "+255700000001",
+  "premium": false,
+  "premium_expires": null
+ }
+}

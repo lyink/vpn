@@ -1,0 +1,24 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}{{ server }}{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'panel:servers' %}">Servers</a>
+<div class="head"><h1 class="with-flag">{% flag server.flag 34 %}{{ server }}</h1>{% if user|can:'manager' %}<a class="button" href="{% url 'panel:server_edit' server.pk %}">Change details</a>{% endif %}</div>
+{% if token %}<section class="setup"><h2>Set up this machine</h2><p>The command holds this server’s token. It’s shown only this once, so copy it now.</p>
+<ol><li>If your host has a firewall, open UDP {{ server.port|stringformat:'d' }} and TCP {{ server.probe_port|stringformat:'d' }}.</li>
+<li>On the machine, run:<pre id="install">curl -fsSL {{ public_url }}/agent/install.sh | sudo NGAO_TOKEN={{ token }} bash</pre><button class="button small" type="button" data-copy="#install">Copy command</button></li>
+<li>Refresh this page. It should say Online within a minute.</li></ol></section><br>{% endif %}
+<dl class="facts">
+  <div><dt>Status</dt><dd>{% include 'panel/_status.html' with s=server %}{% if server.last_seen %}<small>Last heard from {{ server.last_seen|naturaltime }}</small>{% endif %}</dd></div>
+  <div><dt>Connected now</dt><dd class="num">{{ server.connected|intcomma }}<small>of {{ server.capacity|intcomma }} at most</small></dd></div>
+  <div><dt>Load</dt><dd class="num">{% beads server.load_now %} {{ server.load_now }}%<small>CPU {{ server.cpu }}%</small></dd></div>
+  <div><dt>Phones with a place</dt><dd class="num">{{ places|intcomma }}</dd></div>
+</dl>
+<section class="section"><h2>Details</h2><dl class="facts">
+  <div><dt>Address</dt><dd>{{ server.host }}</dd></div><div><dt>WireGuard port</dt><dd class="num">UDP {{ server.port|stringformat:'d' }}</dd></div><div><dt>Speed check port</dt><dd class="num">TCP {{ server.probe_port|stringformat:'d' }}</dd></div>
+  <div><dt>Private network</dt><dd class="num">{{ server.network }}{% if server.network6 %}<small>{{ server.network6 }}</small>{% endif %}</dd></div><div><dt>DNS</dt><dd class="num">{{ server.dns }}</dd></div>
+  <div><dt>Offered to</dt><dd>{% if server.premium %}Premium{% else %}Everyone{% endif %}{% if server.recommended %}<small>Recommended</small>{% endif %}</dd></div>
+</dl></section>
+{% if user|can:'manager' %}<section class="section danger-zone" aria-label="Server actions">
+{% if not server.simulated %}<form method="post" action="{% url 'panel:server_action' server.pk 'token' %}" data-confirm="Make a new token? The agent stops updating until you run the new install command. People stay connected." data-action="Make token">{% csrf_token %}<button class="button">New install command</button></form>{% endif %}
+<form method="post" action="{% url 'panel:server_action' server.pk 'delete' %}" data-confirm="Delete {{ server }}? The app stops offering it. Switch off the machine yourself." data-action="Delete">{% csrf_token %}<button class="button danger">Delete server</button></form></section>{% endif %}
+{% endblock %}

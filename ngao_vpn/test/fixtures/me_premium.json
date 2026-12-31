@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "name": "Fixture Premium",
+  "email": null,
+  "phone": "+255700000002",
+  "premium": true,
+  "premium_expires": "2027-01-30T07:04:51.446195+00:00"
+ }
+}

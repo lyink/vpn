@@ -1,0 +1,9 @@
+{
+ "status": 200,
+ "body": {
+  "title_en": "Privacy policy",
+  "title_sw": "Sera ya faragha",
+  "body_en": "[Draft. Have a lawyer check this before you publish it.]\n\n# What we keep\nYour phone number, name and email, if you gave them. When your plan ends and what you paid.\nFor each phone: a public key and when it last connected.\nHow much data you used each day, in bytes, for 90 days.\n\n# What we don't keep\nThe sites and apps you use, or anything you send or receive through the VPN.\nThe internet addresses you connect from.\n\n# Others involved\nOur SMS provider receives your phone number to send sign-in codes.\nThe app store handles payments you make through it.\n\n# Your choices\nYou can delete your account in the app under Profile. Payment records stay for accounting, without your name.",
+  "body_sw": "[Draft. Have a lawyer check this before you publish it.]\n\n# What we keep\nYour phone number, name and email, if you gave them. When your plan ends and what you paid.\nFor each phone: a public key and when it last connected.\nHow much data you used each day, in bytes, for 90 days.\n\n# What we don't keep\nThe sites and apps you use, or anything you send or receive through the VPN.\nThe internet addresses you connect from.\n\n# Others involved\nOur SMS provider receives your phone number to send sign-in codes.\nThe app store handles payments you make through it.\n\n# Your choices\nYou can delete your account in the app under Profile. Payment records stay for accounting, without your name."
+ }
+}

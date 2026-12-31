@@ -1,0 +1,8 @@
+{% extends 'panel/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+{% if back %}<a class="crumb" href="{% if back_pk %}{% url back back_pk %}{% else %}{% url back %}{% endif %}">Back</a>{% endif %}
+<div class="head"><div><h1>{{ title }}</h1>{% if intro %}<p>{{ intro }}</p>{% endif %}</div></div>
+<form method="post" class="fields{% if wide %} wide{% endif %}" novalidate>{% csrf_token %}{% for e in form.non_field_errors %}<p class="error">{{ e }}</p>{% endfor %}
+{% for f in form %}{% include 'panel/_field.html' %}{% endfor %}<div><button class="button main">{{ button }}</button></div></form>
+{% endblock %}

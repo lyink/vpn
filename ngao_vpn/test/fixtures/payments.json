@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "body": [
+  {
+   "id": 72,
+   "plan_en": "1 week",
+   "plan_sw": "Wiki 1",
+   "amount": 2500,
+   "currency": "TZS",
+   "status": "refunded",
+   "created": "2026-12-31T07:04:51.433708+00:00"
+  },
+  {
+   "id": 71,
+   "plan_en": "1 month",
+   "plan_sw": "Mwezi 1",
+   "amount": 8000,
+   "currency": "TZS",
+   "status": "paid",
+   "created": "2026-12-31T07:04:51.428217+00:00"
+  }
+ ]
+}

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""NgaoVPN server agent. Keeps this machine's WireGuard peers matched to the panel.
+
+It sends the panel: this server's public key, how busy the CPU is, and for each
+peer its key, last handshake time and byte counts. It never sends the addresses
+people connect from, and it never looks at their traffic.
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+URL = os.environ.get('NGAO_URL', '').rstrip('/')
+TOKEN = os.environ.get('NGAO_TOKEN', '')
+KEY_FILE = os.environ.get('NGAO_KEY_FILE', '/etc/ngao/private.key')
+IFACE = 'ngao0'
+EVERY, REPORT_EVERY = 3, 15
+
+
+def run(*command, stdin=None):
+    done = subprocess.run(command, input=stdin, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f'{" ".join(command[:3])}: {done.stderr.strip()}')
+    return done.stdout
+
+
+def private_key():
+    if not os.path.exists(KEY_FILE):
+        os.makedirs(os.path.dirname(KEY_FILE), mode=0o700, exist_ok=True)
+        with open(os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
+            f.write(run('wg', 'genkey'))
+    with open(KEY_FILE) as f:
+        return f.read().strip()
+
+
+def cpu():
+    return min(100, round(os.getloadavg()[0] * 100 / (os.cpu_count() or 1)))
+
+
+def traffic():
+    """Columns of "wg show dump": key, preshared key, endpoint, allowed IPs,
+    handshake, received, sent, keepalive. The endpoint is left out on purpose."""
+    out = []
+    for line in run('wg', 'show', IFACE, 'dump').splitlines()[1:]:
+        c = line.split('\t')
+        out.append({'public_key': c[0], 'handshake': int(c[4]), 'rx': int(c[5]), 'tx': int(c[6])})
+    return out
+
+
+def firewall(networks):
+    """Shares the internet with people on the VPN, keeps them apart from each
+    other and from private networks, and blocks outgoing mail spam."""
+    nat = '\n'.join(f'    {"ip6" if ":" in n else "ip"} saddr {n} oifname != "{IFACE}" masquerade' for n in networks)
+    return f'''table inet ngao
+delete table inet ngao
+table inet ngao {{
+  chain forward {{
+    type filter hook forward priority -10; policy accept;
+    iifname "{IFACE}" oifname "{IFACE}" drop
+    iifname "{IFACE}" ip daddr {{ 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 }} drop
+    iifname "{IFACE}" ip6 daddr {{ fc00::/7, fe80::/10 }} drop
+    iifname "{IFACE}" tcp dport 25 drop
+    tcp flags syn tcp option maxseg size set rt mtu
+  }}
+  chain postrouting {{
+    type nat hook postrouting priority srcnat; policy accept;
+{nat}
+  }}
+}}
+'''
+
+
+def set_up(address, port):
+    if subprocess.run(['ip', 'link', 'show', IFACE], capture_output=True).returncode:
+        run('ip', 'link', 'add', IFACE, 'type', 'wireguard')
+    run('ip', 'address', 'flush', 'dev', IFACE)
+    for a in address:
+        run('ip', 'address', 'add', a, 'dev', IFACE)
+    run('wg', 'set', IFACE, 'listen-port', str(port), 'private-key', KEY_FILE)
+    run('ip', 'link', 'set', IFACE, 'up')
+    run('nft', '-f', '-', stdin=firewall(address))
+
+
+KEY = re.compile(r'[A-Za-z0-9+/]{43}=')
+IPS = re.compile(r'[0-9A-Fa-f.:]+/\d{1,3}')
+
+
+def apply(peers, port):
+    lines = ['[Interface]', f'PrivateKey = {private_key()}', f'ListenPort = {int(port)}']
+    for p in peers:
+        if not (KEY.fullmatch(p['public_key']) and KEY.fullmatch(p['preshared_key'])
+                and all(IPS.fullmatch(a) for a in p['allowed_ips'])):
+            raise ValueError('The panel sent a peer that makes no sense')
+        lines += ['', '[Peer]', f'PublicKey = {p["public_key"]}', f'PresharedKey = {p["preshared_key"]}',
+                  f'AllowedIPs = {", ".join(p["allowed_ips"])}']
+    # A temporary file only root can read, removed straight after.
+    with tempfile.NamedTemporaryFile('w', suffix='.conf') as f:
+        f.write('\n'.join(lines) + '\n')
+        f.flush()
+        # syncconf changes only what differs, so connected people stay connected.
+        run('wg', 'syncconf', IFACE, f.name)
+
+
+def answer_speed_checks(port):
+    """Accepts and closes connections, so that the app can time them."""
+    listener = socket.create_server(('', port), backlog=128)
+
+    def loop():
+        while True:
+            try:
+                listener.accept()[0].close()
+            except OSError:
+                time.sleep(.1)
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def sync(body):
+    request = urllib.request.Request(f'{URL}/agent/sync/', data=json.dumps(body).encode(), headers={
+        'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.load(response)
+
+
+def main():
+    if not URL or not TOKEN:
+        sys.exit('Set NGAO_URL and NGAO_TOKEN.')
+    public = run('wg', 'pubkey', stdin=private_key()).strip()
+    digest, shape, probe, reported, trouble = '', None, None, 0.0, ''
+    print('NgaoVPN agent started', flush=True)
+    while True:
+        try:
+            body = {'public_key': public, 'cpu': cpu(), 'digest': digest}
+            report = shape is not None and time.monotonic() - reported >= REPORT_EVERY
+            if report:
+                body['peers'] = traffic()
+            answer = sync(body)
+            if report:
+                reported = time.monotonic()
+            if (answer['address'], answer['port']) != shape:
+                set_up(answer['address'], answer['port'])
+                shape = (answer['address'], answer['port'])
+            if probe is None:
+                answer_speed_checks(answer['probe_port'])
+                probe = answer['probe_port']
+            if answer['peers'] is not None:
+                apply(answer['peers'], answer['port'])
+                digest = answer['digest']
+            if trouble:
+                print('Working again', flush=True)
+            trouble = ''
+        except (OSError, RuntimeError, ValueError, KeyError) as e:
+            # The panel being away must not cut anyone off: keep the peers we have.
+            if str(e) != trouble:
+                print(f'Problem, will keep trying: {e}', flush=True)
+            trouble = str(e)
+        time.sleep(EVERY)
+
+
+if __name__ == '__main__':
+    main()

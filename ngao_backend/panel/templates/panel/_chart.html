@@ -1,0 +1,11 @@
+{% load ngao l10n %}{% localize off %}
+<figure class="chart">
+  <figcaption><h2>Data used each day</h2><output>{% with today=bars|last %}{{ today.bytes|data }} so far today{% endwith %}</output></figcaption>
+  <svg viewBox="0 0 760 226" role="group" aria-label="Data used each day for two weeks">
+    {% for g in grid %}<line x1="{{ left }}" x2="{{ right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text x="{{ left|add:'-10' }}" y="{{ g.y }}" dy="4" text-anchor="end">{{ g.label }}</text>{% endfor %}
+    <g class="bars">{% for b in bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"/>{% endfor %}</g>
+    {% for b in bars %}{% if b.label %}<text x="{{ b.mid }}" y="221" text-anchor="middle">{% if b.last %}Today{% else %}{{ b.day|date:'j M' }}{% endif %}</text>{% endif %}
+    <rect class="slot" tabindex="0" role="img" aria-label="{{ b.day|date:'j F' }}: {{ b.bytes|data }}" data-label="{{ b.day|date:'l j F' }}: {{ b.bytes|data }}" x="{{ b.slot }}" y="16" width="{{ b.slot_w }}" height="190" rx="6"/>{% endfor %}
+  </svg>
+  <details><summary>See as a table</summary><table><thead><tr><th>Day</th><th class="right">Data</th></tr></thead><tbody>{% for d, n in days %}<tr><td>{{ d|date:'l j F' }}</td><td class="right num">{{ n|data }}</td></tr>{% endfor %}</tbody></table></details>
+</figure>{% endlocalize %}

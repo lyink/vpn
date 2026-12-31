@@ -1,0 +1,6 @@
+{% extends 'panel/_doc.html' %}{% load ngao %}
+{% block lang %}{% if sw %}sw{% else %}en{% endif %}{% endblock %}{% block title %}{{ title }}{% endblock %}
+{% block body %}<article class="reading"><header><a class="brand" href="{% url 'home' %}">{% mark 24 %}<span>Ngao<b>VPN</b></span></a>{% if sw %}<a href="?lang=en">English</a>{% elif page.body_sw %}<a href="?lang=sw">Kiswahili</a>{% endif %}</header>
+<h1>{{ title }}</h1>{{ body|prose }}
+{% if site.support_email or site.support_phone %}<p class="soft">{% if sw %}Wasiliana nasi{% else %}Contact{% endif %}: {{ site.support_email }}{% if site.support_email and site.support_phone %}, {% endif %}{{ site.support_phone }}</p>{% endif %}
+<p class="soft">{% if sw %}Imebadilishwa{% else %}Last changed{% endif %} {{ page.updated|date:'Y-m-d' }}</p></article>{% endblock %}

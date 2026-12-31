@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": [
+  {
+   "code": "day",
+   "name_en": "1 day",
+   "name_sw": "Siku 1",
+   "price": 500,
+   "currency": "TZS",
+   "days": 1,
+   "renews": false
+  },
+  {
+   "code": "week",
+   "name_en": "1 week",
+   "name_sw": "Wiki 1",
+   "price": 2500,
+   "currency": "TZS",
+   "days": 7,
+   "renews": true
+  },
+  {
+   "code": "month",
+   "name_en": "1 month",
+   "name_sw": "Mwezi 1",
+   "price": 8000,
+   "currency": "TZS",
+   "days": 30,
+   "renews": true
+  },
+  {
+   "code": "year",
+   "name_en": "1 year",
+   "name_sw": "Mwaka 1",
+   "price": 75000,
+   "currency": "TZS",
+   "days": 365,
+   "renews": true
+  }
+ ]
+}

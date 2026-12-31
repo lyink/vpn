@@ -1,0 +1,7 @@
+<svg viewBox="0 0 390 180" role="group" aria-label="Map of your servers">
+  <path class="land" d="{{ land }}"/>
+  {% for p in points %}<a href="{% url 'panel:server' p.server.pk %}" class="{{ p.server.status }}" aria-label="{{ p.server }}, {{ p.server.status }}">
+    <title>{{ p.server }}: {{ p.server.connected }} connected</title>
+    <circle class="ring" cx="{{ p.x|stringformat:'s' }}" cy="{{ p.y|stringformat:'s' }}" r="{{ p.ring|stringformat:'s' }}"/><circle class="core" cx="{{ p.x|stringformat:'s' }}" cy="{{ p.y|stringformat:'s' }}" r="2.6"/>
+  </a>{% endfor %}
+</svg>

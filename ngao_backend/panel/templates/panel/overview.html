@@ -1,0 +1,26 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}Overview{% endblock %}
+{% block main %}
+<div class="head"><h1>Overview</h1><p>{% now 'l j F, H:i' %}</p></div>
+<section class="world" aria-label="Right now">
+  <div class="map">{% server_map servers %}</div>
+  <div class="now">
+    <strong class="num">{{ connected|intcomma }}</strong><p>connected now</p>
+    <dl>
+      <div><dt>Servers online</dt><dd class="num">{{ online }} <small>of {{ servers|length }}</small></dd></div>
+      <div><dt>People</dt><dd class="num">{{ people|intcomma }} <small>and {{ guests|intcomma }} guest{{ guests|pluralize }}</small></dd></div>
+      <div><dt>New this week</dt><dd class="num">{{ new|intcomma }}</dd></div>
+      <div><dt>On Premium</dt><dd class="num">{{ premium|intcomma }}</dd></div>
+      <div><dt>Paid this month</dt><dd class="num">TZS {{ revenue|intcomma }}</dd></div>
+    </dl>
+  </div>
+</section>
+{% if attention %}<ul class="need" aria-label="Needs attention">{% for text, url, pk in attention %}<li>{% icon 'alert' %}<span>{{ text }}</span>{% if url %}<a href="{% if pk %}{% url url pk %}{% else %}{% url url %}{% endif %}">Open</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<div class="split">
+  <div>{% traffic_chart traffic %}</div>
+  <section><h2>Latest payments</h2>
+    {% if payments %}<table><tbody>{% for p in payments %}<tr><td>{% if p.user %}<a href="{% url 'panel:person' p.user.pk %}">{{ p.user }}</a>{% else %}<span class="soft">Deleted account</span>{% endif %}<small>{{ p.plan }}, {{ p.created|date:'j M' }}</small></td><td class="right num">TZS {{ p.amount|intcomma }}{% if p.status == 'refunded' %}<small>Refunded</small>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="empty">No payments yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

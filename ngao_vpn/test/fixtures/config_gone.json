@@ -1,0 +1,6 @@
+{
+ "status": 404,
+ "body": {
+  "detail": "That server is no longer offered. Pick another one."
+ }
+}

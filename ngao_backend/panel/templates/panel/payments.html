@@ -1,0 +1,8 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}Payments{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Payments</h1><p class="num">TZS {{ paid|intcomma }} paid</p></div>{% if user|can:'manager' %}<a class="button" href="{% url 'panel:payments_csv' %}?{{ page.query }}">Download as CSV</a>{% endif %}</div>
+<div class="filters"><nav class="tabs" aria-label="Show">{% for id, name in filters %}<a href="?status={{ id }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if id == status %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+<form class="search" role="search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="Reference or person" aria-label="Search payments">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}</form></div>
+{% if page %}{% include 'panel/_payments.html' with rows=page %}{% include 'panel/_pages.html' %}{% else %}<p class="empty"><strong>No payments here</strong>Record one from a person’s page.</p>{% endif %}
+{% endblock %}

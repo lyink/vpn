@@ -1,0 +1,6 @@
+{
+ "status": 503,
+ "body": {
+  "detail": "This server isn’t available right now. Try another one."
+ }
+}

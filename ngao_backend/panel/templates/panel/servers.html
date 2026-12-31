@@ -1,0 +1,10 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}Servers{% endblock %}
+{% block main %}
+<div class="head"><h1>Servers</h1>{% if user|can:'manager' %}<a class="button main" href="{% url 'panel:server_add' %}">Add server</a>{% endif %}</div>
+{% if servers %}<div class="scroll"><table><thead><tr><th>Location</th><th>Status</th><th>Connected</th><th>Load</th><th>Offered to</th></tr></thead><tbody>
+{% for s in servers %}<tr><td><div class="with-flag">{% flag s.flag 34 %}<div><a class="name" href="{% url 'panel:server' s.pk %}">{{ s.city }}</a><small>{{ s.country_en }}, {{ s.code }}</small></div></div></td>
+<td>{% include 'panel/_status.html' %}</td><td class="num">{{ s.connected|intcomma }} <span class="soft">of {{ s.capacity|intcomma }}</span></td>
+<td class="nowrap">{% beads s.load_now %} <span class="soft num">{{ s.load_now }}%</span></td><td>{% if s.premium %}<span class="tag premium">Premium</span>{% else %}Everyone{% endif %}{% if s.recommended %}<small>Recommended</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty"><strong>Add your first server</strong>You need a Debian or Ubuntu machine with a public address.</p>{% endif %}
+{% endblock %}

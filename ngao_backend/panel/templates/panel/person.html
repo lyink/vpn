@@ -1,0 +1,30 @@
+{% extends 'panel/base.html' %}{% load ngao humanize %}
+{% block title %}{{ who }}{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'panel:people' %}">People</a>
+<div class="head"><h1>{{ who }}</h1>{% if can_edit and user|can:'manager' %}<div class="actions"><a class="button main" href="{% url 'panel:payment_add' who.pk %}">Record payment</a></div>{% endif %}</div>
+<dl class="facts">
+  <div><dt>Plan</dt><dd>{% if not who.is_active %}<span class="tag suspended">Suspended</span>{% elif who.is_premium %}<span class="tag premium">Premium</span><small>until {{ who.premium_until|date:'j F Y, H:i' }}</small>{% elif who.is_guest %}<span class="tag guest">Guest</span>{% else %}<span class="tag free">Free</span>{% endif %}</dd></div>
+  <div><dt>Contact</dt><dd>{{ who.phone|default:who.email|default:'None' }}{% if who.phone and who.email %}<small>{{ who.email }}</small>{% endif %}</dd></div>
+  <div><dt>Data today</dt><dd class="num">{{ today|data }}{% if daily_limit %}<small>of {{ daily_limit|data }}</small><progress max="{{ daily_limit|stringformat:'d' }}" value="{{ today|stringformat:'d' }}" aria-label="Data used today"></progress>{% endif %}</dd></div>
+  <div><dt>Data this month</dt><dd class="num">{{ month|data }}</dd></div>
+  <div><dt>Joined</dt><dd>{{ who.joined|date:'j M Y' }}<small>Last seen {{ who.last_seen|date:'j M Y'|default:'never' }}</small></dd></div>
+</dl>
+<section class="section"><h2>Devices <span class="soft num">{{ devices|length }} of {{ device_limit }}</span></h2>
+{% if devices %}<div class="scroll"><table><thead><tr><th>Device</th><th>Status</th><th>Last used</th><th></th></tr></thead><tbody>{% for d in devices %}<tr>
+  <td class="name">Phone {{ d.pk }}<small>Added {{ d.created|date:'j M Y' }}</small></td>
+  <td>{% if d.live %}<span class="tag online">Connected to {{ d.live.city }}</span>{% else %}<span class="tag off">Not connected</span>{% endif %}</td>
+  <td>{{ d.last_used|date:'j M Y, H:i' }}</td>
+  <td class="right">{% if can_edit %}<form method="post" action="{% url 'panel:person_action' who.pk 'device' %}" data-confirm="Remove this phone? It is disconnected and signed out." data-action="Remove">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><button class="button small">Remove</button></form>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>{% else %}<p class="soft">This person hasn’t connected yet.</p>{% endif %}</section>
+<section class="section"><h2>Payments</h2>{% if payments %}{% include 'panel/_payments.html' with rows=payments hide_person=True %}{% else %}<p class="soft">No payments yet.</p>{% endif %}</section>
+{% if can_edit %}
+{% if user|can:'manager' %}<section class="section"><h2>Give free Premium</h2>
+<form class="inline" method="post" action="{% url 'panel:person_action' who.pk 'grant' %}">{% csrf_token %}{% include 'panel/_field.html' with f=grant.days %}{% include 'panel/_field.html' with f=grant.reason %}<button class="button">Give days</button></form></section>{% endif %}
+<section class="section danger-zone" aria-label="Account actions">
+{% if who.is_active %}<form method="post" action="{% url 'panel:person_action' who.pk 'suspend' %}" data-confirm="Suspend {{ who }}? They are disconnected within seconds and can’t sign in until you restore them." data-action="Suspend">{% csrf_token %}<button class="button danger">Suspend</button></form>
+{% else %}<form method="post" action="{% url 'panel:person_action' who.pk 'restore' %}">{% csrf_token %}<button class="button">Restore</button></form>{% endif %}
+{% if user|can:'manager' %}{% if who.is_premium %}<form method="post" action="{% url 'panel:person_action' who.pk 'end-premium' %}" data-confirm="End Premium now? The remaining time is lost." data-action="End Premium">{% csrf_token %}<button class="button danger">End Premium</button></form>{% endif %}
+<form method="post" action="{% url 'panel:person_action' who.pk 'delete' %}" data-confirm="Delete {{ who }}? Their account, devices and usage are gone for good. Payment records stay, without a name." data-action="Delete">{% csrf_token %}<button class="button danger">Delete account</button></form>{% endif %}
+</section>{% endif %}
+{% endblock %}

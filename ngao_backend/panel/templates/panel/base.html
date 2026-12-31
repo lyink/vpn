@@ -1,0 +1,33 @@
+{% extends 'panel/_doc.html' %}{% load static ngao %}
+{% block body %}
+<div class="bar"><a class="brand" href="{% url 'panel:overview' %}">{% mark 21 %}<span>Ngao<b>VPN</b></span></a><button type="button" data-menu aria-expanded="false" aria-label="Menu">{% icon 'menu' 24 %}</button></div>
+<div class="frame">
+<nav class="rail" aria-label="Main">
+  <a class="brand" href="{% url 'panel:overview' %}">{% mark 24 %}<span>Ngao<b>VPN</b></span></a>
+  <ul>
+    <li><a href="{% url 'panel:overview' %}"{% current 'overview' %}>{% icon 'overview' %}Overview</a></li>
+    <li><a href="{% url 'panel:people' %}"{% current 'people' 'person' 'payment_add' %}>{% icon 'people' %}People</a></li>
+    <li><a href="{% url 'panel:servers' %}"{% current 'servers' 'server' 'server_add' 'server_edit' %}>{% icon 'servers' %}Servers</a></li>
+    <li><a href="{% url 'panel:plans' %}"{% current 'plans' 'plan' 'plan_add' %}>{% icon 'plans' %}Plans</a></li>
+    <li><a href="{% url 'panel:payments' %}"{% current 'payments' %}>{% icon 'payments' %}Payments</a></li>
+  </ul>
+  {% if user|can:'manager' %}<ul>
+    <li><a href="{% url 'panel:pages' %}"{% current 'pages' 'page' %}>{% icon 'pages' %}Pages</a></li>
+    <li><a href="{% url 'panel:activity' %}"{% current 'activity' %}>{% icon 'activity' %}Activity</a></li>
+    {% if user|can:'owner' %}<li><a href="{% url 'panel:staff' %}"{% current 'staff' %}>{% icon 'staff' %}Staff</a></li>
+    <li><a href="{% url 'panel:settings' %}"{% current 'settings' %}>{% icon 'settings' %}Settings</a></li>{% endif %}
+  </ul>{% endif %}
+  <footer>
+    <p class="me">{{ user }}<span>{{ user.get_role_display }}</span></p>
+    <button type="button" data-theme-toggle>{% icon 'theme' %}Dark or light</button>
+    <form method="post" action="{% url 'panel:logout' %}">{% csrf_token %}<button>{% icon 'out' %}Sign out</button></form>
+  </footer>
+</nav>
+<main>
+  {% if messages %}<ul class="notes" role="status">{% for m in messages %}<li class="{{ m.tags }}">{% if m.tags == 'error' %}{% icon 'alert' %}{% else %}{% icon 'check' %}{% endif %}{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% block main %}{% endblock %}
+</main>
+</div>
+<dialog id="confirm" aria-label="Please confirm"><p></p><form method="dialog"><button class="button" value="no">Cancel</button><button class="button danger" value="yes">Continue</button></form></dialog>
+<script src="{% static 'panel/panel.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends 'panel/base.html' %}
+{% block title %}Pages{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Pages</h1><p>Text for the app and the web. Google Play asks for links to your privacy policy and account deletion pages.</p></div></div>
+<div class="scroll"><table><thead><tr><th>Page</th><th>Status</th><th>Changed</th><th></th></tr></thead><tbody>{% for p in pages %}<tr><td><a href="{% url 'panel:page' p.pk %}">{{ p.title_en }}</a><small>/{{ p.slug }}/</small></td><td>{% if p.published %}<span class="tag active">Published</span>{% else %}<span class="tag off">Draft</span>{% endif %}</td><td>{{ p.updated|date:'j M Y' }}</td><td class="right">{% if p.published %}<a href="{% url 'page' p.slug %}">View</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

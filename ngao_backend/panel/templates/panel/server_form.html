@@ -1,0 +1,9 @@
+{% extends 'panel/base.html' %}
+{% block title %}{% if server %}Change {{ server }}{% else %}Add a server{% endif %}{% endblock %}
+{% block main %}
+<a class="crumb" href="{% if server %}{% url 'panel:server' server.pk %}{% else %}{% url 'panel:servers' %}{% endif %}">{% if server %}{{ server }}{% else %}Servers{% endif %}</a>
+<div class="head"><h1>{% if server %}Change details{% else %}Add a server{% endif %}</h1></div>
+<form method="post" novalidate>{% csrf_token %}{% for e in form.non_field_errors %}<p class="error">{{ e }}</p>{% endfor %}
+{% for title, fields in form.sections %}<fieldset class="group" aria-label="{{ title }}"><h2>{{ title }}</h2><div>{% for f in fields %}{% include 'panel/_field.html' %}{% endfor %}</div></fieldset>{% endfor %}
+<div class="submit"><button class="button main">{% if server %}Save changes{% else %}Add server{% endif %}</button></div></form>
+{% endblock %}
