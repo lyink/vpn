@@ -120,6 +120,14 @@ class SignIn(Base):
             login('wrong')
         self.assertEqual(login('ngao-kali-99'), 400)
 
+    def test_a_live_site_without_email_sends_and_logs_no_reset_link(self):
+        self.person(phone=PHONE, email='asha@example.com')
+        with self.settings(DEBUG=False, TESTING=False, EMAIL_HOST=''), self.assertLogs('ngao', 'ERROR') as logs:
+            r = self.api.post('/v1/auth/password-reset/', {'email': 'asha@example.com'}, format='json')
+        self.assertEqual(r.status_code, 204, 'The answer is the same, so it reveals nothing')
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertNotIn('/reset/', ' '.join(logs.output))
+
     def test_guest_and_delete(self):
         data = self.api.post('/v1/auth/guest/', {}, format='json').json()
         self.assertEqual((data['account']['name'], data['account']['email']), ('', None))

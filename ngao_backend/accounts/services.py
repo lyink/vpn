@@ -95,6 +95,9 @@ def send_reset(email):
     user = User.objects.filter(email=email.strip().lower(), is_active=True).first()
     if user is None:
         return
+    if not settings.EMAIL_HOST and not (settings.DEBUG or settings.TESTING):
+        log.error('Password reset asked for, but EMAIL_HOST is not set, so no email was sent')
+        return
     link = f'{settings.PUBLIC_URL}/reset/{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}/'
     try:
         send_mail('Reset your NgaoVPN password', (

@@ -123,7 +123,10 @@ BEEM_API_KEY, BEEM_SECRET_KEY, BEEM_SENDER = env('BEEM_API_KEY', ''), env('BEEM_
 SMS_DAILY_LIMIT = int(env('SMS_DAILY_LIMIT', '2000'))
 
 EMAIL_HOST = env('EMAIL_HOST', '')
-EMAIL_BACKEND = f'django.core.mail.backends.{"smtp" if EMAIL_HOST else "console"}.EmailBackend'
+# Without EMAIL_HOST a live site sends no email at all: the console backend
+# would write password reset links, which work like passwords, to the log.
+EMAIL_BACKEND = 'django.core.mail.backends.' + (
+    'smtp' if EMAIL_HOST else 'console' if DEBUG or TESTING else 'dummy') + '.EmailBackend'
 EMAIL_PORT = int(env('EMAIL_PORT', '587'))
 EMAIL_HOST_USER, EMAIL_HOST_PASSWORD = env('EMAIL_HOST_USER', ''), env('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = EMAIL_PORT == 587
