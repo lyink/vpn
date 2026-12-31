@@ -197,9 +197,12 @@ object TunnelController {
                 baseTx = 0L
             }
             backend.setState(tunnel, Tunnel.State.UP, parsed)
+            // Counters start again with each tunnel. While reconnecting, the
+            // time of the last reply stays, so the next try follows the
+            // growing waits instead of another 20 seconds of stall.
             lastRx = 0L
-            lastRxAt = SystemClock.elapsedRealtime()
             txAtRx = 0L
+            if (next != State.RECONNECTING) lastRxAt = SystemClock.elapsedRealtime()
             if (since == 0L) since = System.currentTimeMillis()
             startWatch()
             // Read once the service runs; earlier it isn't known. Only reported, not acted on.
@@ -357,9 +360,8 @@ object TunnelController {
                 // starts a fresh handshake.
                 attempts++
                 nextTryAt = now + BACKOFF_MS[minOf(attempts, BACKOFF_MS.size - 1)]
-                Log.i(TAG, "Trying again, attempt $attempts")
+                Log.i(TAG, "Trying again, attempt $attempts, next in ${(nextTryAt - now) / 1000} s")
                 start(State.RECONNECTING)
-                lastRxAt = now
             }
         } catch (e: Exception) {
             Log.w(TAG, "Check failed: ${e.javaClass.simpleName}")
