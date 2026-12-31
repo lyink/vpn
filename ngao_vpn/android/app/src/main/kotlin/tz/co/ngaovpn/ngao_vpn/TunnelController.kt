@@ -298,6 +298,15 @@ object TunnelController {
     /** The library says the tunnel went down. If nobody here asked, say why. */
     private fun onLibraryDown() {
         if (expectingDown || state == State.DOWN) return
+        // The library also reports the down from our own reopen. By the time
+        // this runs on the worker, that reopen has finished and the tunnel is
+        // up again, so it isn't an outside close. (Found on a real phone.)
+        val upAgain = try {
+            backend.getState(tunnel) == Tunnel.State.UP
+        } catch (e: Exception) {
+            false
+        }
+        if (upAgain) return
         val revoked = VpnService.prepare(app) != null
         Log.i(TAG, "Tunnel ended from outside, revoked=$revoked")
         stop(if (revoked) Reason.REVOKED else Reason.STOPPED)
