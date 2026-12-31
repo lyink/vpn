@@ -478,7 +478,7 @@ class VpnNotifier extends Notifier<VpnState> {
 
   /// The link has stalled. If access has ended, the server dropped this
   /// phone and waiting is pointless: disconnect and say why. This app's own
-  /// calls go around the tunnel (except in lockdown), so the check gets through.
+  /// calls go around the tunnel, also in lockdown, so the check gets through.
   void _onStall(int run, DateTime now) {
     final server = state.server;
     if (server == null || _checking) return; // An imported configuration isn't ours to check

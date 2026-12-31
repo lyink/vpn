@@ -179,7 +179,6 @@ object TunnelController {
         TunnelService.start(app)
         watchNetworks()
         try {
-            lockdown = alwaysOnLockdown()
             val (wgQuick, excluded) = withoutThisApp(text)
             selfExcluded = excluded
             val parsed = wgQuick.byteInputStream().use { Config.parse(it) }
@@ -203,6 +202,8 @@ object TunnelController {
             txAtRx = 0L
             if (since == 0L) since = System.currentTimeMillis()
             startWatch()
+            // Read once the service runs; earlier it isn't known. Only reported, not acted on.
+            lockdown = alwaysOnLockdown()
             Log.i(TAG, "Up (${next.name.lowercase()}), self-excluded=$excluded, lockdown=$lockdown")
         } catch (e: BadConfigException) {
             // Its text can quote the configuration, so only the place is kept.
@@ -226,13 +227,14 @@ object TunnelController {
 
     /**
      * This app's own calls (the API and response-time checks) go around the
-     * tunnel, so they stay correct and reachable when the tunnel stalls.
-     * Not in lockdown: Android doesn't document what a self-excluded VPN app
-     * gets there, so it stays inside the tunnel. Not when the configuration
-     * lists IncludedApplications either: this app isn't in the tunnel then.
+     * tunnel, so they stay correct and reachable when the tunnel stalls. They
+     * go to the same server as the tunnel itself, so nothing new is revealed.
+     * Lockdown ("Block connections without VPN") doesn't block them: Android
+     * exempts the VPN app itself. Tested on a Pixel 7, Android 17, after a
+     * restart in lockdown. Not done when the configuration lists
+     * IncludedApplications: this app is outside the tunnel then anyway.
      */
     private fun withoutThisApp(text: String): Pair<String, Boolean> {
-        if (lockdown) return text to false
         val lines = text.lines().toMutableList()
         val start = lines.indexOfFirst { it.trim().equals("[Interface]", ignoreCase = true) }
         if (start < 0) return text to false
