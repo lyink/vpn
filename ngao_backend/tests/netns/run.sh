@@ -168,6 +168,9 @@ diag() {  # What the server looks like, without keys ("wg show" hides preshared 
     inns srv wg show ngao0 | grep -vE "private key|preshared" | sed 's/^/      /'
     echo "      --- c1"; inns c1 wg show wg0 | grep -E "handshake|transfer|endpoint" | sed 's/^/      /'
 }
+# A rebuilt interface has no sessions: the phone's old keys no longer work, and
+# WireGuard starts a fresh handshake after about 15 seconds without a reply.
+for _ in $(seq 15); do inns c1 ping -c 1 -W 2 10.99.0.1 >/dev/null 2>&1 && break; done
 if inns c1 ping -c 3 -W 2 10.99.0.1 >/dev/null 2>&1; then
     ok "after a restart with the panel still down, the agent restores the peers"
 else
