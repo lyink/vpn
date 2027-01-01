@@ -8,3 +8,7 @@ android/local.properties
 android/key.properties
 *.jks
 *.keystore
+
+# Firebase client config: contains API keys for every app in the project. Kept local.
+android/app/google-services.json
+lib/firebase_options.dart

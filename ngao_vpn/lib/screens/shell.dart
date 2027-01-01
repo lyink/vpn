@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../state/data.dart';
+import '../state/push.dart';
 import '../state/settings.dart';
 import '../widgets/beads.dart';
 import 'home_screen.dart';
@@ -40,6 +41,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(pushProvider); // Tells the backend where to send notifications while signed in
     final tab = ref.watch(tabProvider);
     return PopScope(
       canPop: tab == TabNotifier.home,

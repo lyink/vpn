@@ -14,6 +14,7 @@ urlpatterns = [
     path('auth/guest/', accounts.Guest.as_view()),
     path('auth/logout/', accounts.Logout.as_view()),
     path('me/', accounts.Me.as_view()),
+    path('push/', accounts.Push.as_view()),
     path('servers/', vpn.Servers.as_view()),
     path('servers/<slug:code>/config/', vpn.Config.as_view()),
     path('usage/', vpn.Usage.as_view()),

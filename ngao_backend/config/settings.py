@@ -118,6 +118,9 @@ REST_FRAMEWORK = {
                                'guest': '40/hour', 'config': '60/min'},
 }
 
+# Push notifications: path to the Firebase service account JSON. Empty sends nothing.
+FIREBASE_CREDENTIALS = env('FIREBASE_CREDENTIALS', '')
+
 SMS_BACKEND = env('SMS_BACKEND', 'console')
 BEEM_API_KEY, BEEM_SECRET_KEY, BEEM_SENDER = env('BEEM_API_KEY', ''), env('BEEM_SECRET_KEY', ''), env('BEEM_SENDER', '')
 SMS_DAILY_LIMIT = int(env('SMS_DAILY_LIMIT', '2000'))

@@ -4,3 +4,5 @@ dj-database-url>=2.3
 gunicorn>=23
 psycopg[binary]>=3.2
 whitenoise>=6.9
+# Signs in to Firebase Cloud Messaging with a service account (push notifications)
+google-auth[requests]>=2.30,<3

@@ -37,6 +37,8 @@ class User(AbstractBaseUser):
     is_active = models.BooleanField(default=True)
     role = models.CharField(max_length=10, choices=ROLES, blank=True, db_index=True)
     premium_until = models.DateTimeField(null=True, blank=True, db_index=True)
+    # The premium_until value a "Premium ends tomorrow" push was sent for, so it goes once per renewal.
+    premium_reminded = models.DateTimeField(null=True, blank=True)
     joined = models.DateTimeField(default=timezone.now, db_index=True)
     last_seen = models.DateField(null=True, blank=True)
 
@@ -103,3 +105,13 @@ class LoginCode(models.Model):
     class Meta:
         indexes = [models.Index(fields=['phone', '-created'])]
 
+
+
+class PushToken(models.Model):
+    """Where to send push notifications for one signed-in phone. It belongs to
+    the session, so signing out, removing the device or ending the session
+    deletes it too."""
+    session = models.OneToOneField(AppToken, on_delete=models.CASCADE, related_name='push')
+    token = models.CharField(max_length=4096)
+    lang = models.CharField(max_length=2, default='en')
+    updated = models.DateTimeField(auto_now=True)

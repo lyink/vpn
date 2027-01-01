@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/config.dart';
+import 'core/firebase.dart';
 import 'state/settings.dart';
 
 Future<void> main() async {
@@ -16,6 +17,7 @@ Future<void> main() async {
         '--dart-define=API_BASE_URL=https://<your API>/v1');
   }
   WidgetsFlutterBinding.ensureInitialized();
+  await AppFirebase.start();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final prefs = await SharedPreferences.getInstance();
   runApp(ProviderScope(

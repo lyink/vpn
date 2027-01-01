@@ -37,6 +37,13 @@
             android:name=".TunnelService"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+        <!-- Push notifications use the status-bar shield and their own channel. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_shield" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="news" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

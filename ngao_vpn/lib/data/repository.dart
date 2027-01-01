@@ -39,6 +39,10 @@ abstract class Repository {
 
   /// Throws ApiException(404) when the page isn't published.
   Future<InfoPage> page(String slug);
+
+  /// Where this phone gets push notifications, and in which language.
+  Future<void> savePushToken(String token, String lang);
+  Future<void> deletePushToken();
 }
 
 class ApiRepository implements Repository {
@@ -173,6 +177,12 @@ class ApiRepository implements Repository {
   @override
   Future<InfoPage> page(String slug) async =>
       InfoPage.fromJson(await _send('GET', '/pages/${Uri.encodeComponent(slug)}/') as Map<String, dynamic>);
+
+  @override
+  Future<void> savePushToken(String token, String lang) => _send('PUT', '/push/', {'token': token, 'lang': lang});
+
+  @override
+  Future<void> deletePushToken() => _send('DELETE', '/push/');
 }
 
 /// Made-up data, so the whole app can be used with no backend.
@@ -238,6 +248,12 @@ class DemoRepository implements Repository {
         bodyEn: '# Demo\nThe real text comes from the panel, under Pages.\n\nStart a line with # for a heading.',
         bodySw: '# Mfano\nMaandishi halisi yanatoka kwenye paneli, chini ya Pages.\n\nAnza mstari kwa # kupata kichwa.',
       ));
+
+  @override
+  Future<void> savePushToken(String token, String lang) async {}
+
+  @override
+  Future<void> deletePushToken() async {}
 }
 
 const demoPlans = [

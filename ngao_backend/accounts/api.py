@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import auth, services
-from .models import AppToken, User
+from .models import AppToken, PushToken, User
 
 
 def session(user):
@@ -111,4 +111,23 @@ class Me(APIView):
         if request.user.is_staff:
             raise PermissionDenied('Remove this person’s staff role in the panel first.')
         request.user.delete()
+        return Response(status=204)
+
+
+class PushRegistration(serializers.Serializer):
+    token = serializers.CharField(max_length=4096)
+    lang = serializers.ChoiceField(choices=['en', 'sw'], required=False, default='en')
+
+
+class Push(APIView):
+    """Where this phone gets push notifications. Kept with the session, so
+    signing out removes it."""
+
+    def put(self, request):
+        data = read(PushRegistration, request)
+        PushToken.objects.update_or_create(session=request.auth, defaults={'token': data['token'], 'lang': data['lang']})
+        return Response(status=204)
+
+    def delete(self, request):
+        PushToken.objects.filter(session=request.auth).delete()
         return Response(status=204)
