@@ -107,6 +107,19 @@ vpn.thevisiontrader.com. Remove them with `systemctl disable --now ngaovpn`,
 `certbot delete --cert-name vpn.thevisiontrader.com`, `userdel ngaovpn` and
 `rm -rf /srv/ngaovpn`.
 
+## Push notifications
+
+1. Firebase console, project mpenzi-86eaa: Project settings, Service accounts,
+   Generate new private key. Keep the JSON off chats and out of Git.
+2. Copy it to the server, outside the app folder, readable only by the app:
+   `install -m 600 -o ngaovpn -g ngaovpn key.json /srv/ngaovpn/firebase-sa.json`
+3. Add `FIREBASE_CREDENTIALS=/srv/ngaovpn/firebase-sa.json` to `.env` and restart.
+4. Reminders: run `python manage.py send_reminders` hourly or daily (a systemd
+   timer like `ngaovpn-cleanup`). It sends "Premium ends tomorrow" once per renewal.
+
+Without `FIREBASE_CREDENTIALS` nothing is sent. Tokens Firebase no longer knows
+are forgotten. Tokens and keys are never logged.
+
 ## Connect the app
 
 ```

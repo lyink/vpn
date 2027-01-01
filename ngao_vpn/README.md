@@ -148,6 +148,23 @@ a token or a configuration.
 Before Google Play: use an organization account, fill in the VpnService
 declaration, and check TCRA's rules on VPNs.
 
+## Firebase (crash reports and push)
+
+Android live builds start Firebase; the demo and iOS don't. The Firebase app is
+**vpn** (`tz.co.ngaovpn.ngao_vpn`) in project `mpenzi-86eaa`. Its config files
+hold API keys for every app in that project, so Git ignores them. After a fresh
+clone, make them again:
+
+```
+dart pub global activate flutterfire_cli
+dart pub global run flutterfire_cli:flutterfire configure --project=mpenzi-86eaa --platforms=android --android-package-name=tz.co.ngaovpn.ngao_vpn --yes
+```
+
+- **Crash reports** (Crashlytics) go from release builds only, with no user id.
+- **Push:** after sign-in the app sends its push token and language to
+  `PUT /v1/push/`. Signing out removes it. The backend sends with the service
+  account in `FIREBASE_CREDENTIALS` (see the backend README).
+
 ## Release
 
 A release build stops unless it has an https `API_BASE_URL` and the upload key,
