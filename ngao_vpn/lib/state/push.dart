@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/firebase.dart';
@@ -14,14 +15,30 @@ abstract class PushService {
   Stream<String> get tokens;
 }
 
+/// Uses FCM registration tokens, which the backend sends to (FCM HTTP v1).
+/// firebase_messaging 17's register()/onRegistered only work with installation
+/// IDs turned on, which disables these tokens; getToken() still works.
 class FirebasePush implements PushService {
   FirebaseMessaging get _m => FirebaseMessaging.instance;
+  final _tokens = StreamController<String>.broadcast();
+  StreamSubscription<String>? _refresh;
+
   @override
-  Future<void> register() => _m.register();
+  Future<void> register() async {
+    _refresh ??= _m.onTokenRefresh.listen(_tokens.add);
+    final token = await _m.getToken();
+    if (token != null) _tokens.add(token);
+  }
+
   @override
-  Future<void> unregister() => _m.unregister();
+  Future<void> unregister() async {
+    await _refresh?.cancel();
+    _refresh = null;
+    await _m.deleteToken();
+  }
+
   @override
-  Stream<String> get tokens => _m.onRegistered;
+  Stream<String> get tokens => _tokens.stream;
 }
 
 /// Null in the demo and wherever Firebase didn't start.
@@ -45,7 +62,7 @@ class PushNotifier extends Notifier<void> {
     if (service == null) return;
     if (!signedIn) {
       _token = null;
-      service.unregister().catchError((Object _) {});
+      service.unregister().catchError((Object e) => _log('unregister', e));
       return;
     }
     _sub = service.tokens.listen((token) {
@@ -54,14 +71,20 @@ class PushNotifier extends Notifier<void> {
     });
     final known = _token;
     if (known != null) _save(known, lang); // The language changed
-    service.register().catchError((Object _) {});
+    service.register().catchError((Object e) => _log('register', e));
+  }
+
+  /// Debug builds only, and never the token.
+  static void _log(String what, Object e) {
+    if (kDebugMode) debugPrint('Push $what failed: ${e.runtimeType} $e');
   }
 
   Future<void> _save(String token, String lang) async {
     try {
       await ref.read(repositoryProvider).savePushToken(token, lang);
-    } catch (_) {
+    } catch (e) {
       // Offline: the next start or token refresh sends it again.
+      _log('save', e);
     }
   }
 }

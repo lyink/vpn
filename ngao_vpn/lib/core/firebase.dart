@@ -26,8 +26,9 @@ class AppFirebase {
         return true;
       };
       ready = true;
-    } catch (_) {
+    } catch (e) {
       // No crash reports or push, but everything else works.
+      if (kDebugMode) debugPrint('Firebase did not start: ${e.runtimeType}');
     }
   }
 }
