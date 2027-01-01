@@ -75,6 +75,20 @@ void main() {
       expect(backend.count('GET /me/'), greaterThanOrEqualTo(1));
     });
 
+    testWidgets('a server made Premium after the list loaded still offers Upgrade', (tester) async {
+      // Seen on the live service: staff marked the server Premium while the
+      // phone still had the old list, so the app saw a free server.
+      final backend = Backend({'POST /servers/*/config/': answer('config_premium')});
+      await openApp(tester, backend);
+      final now = (fixture('servers').body! as List)
+          .map((e) => {...(e as Map<String, dynamic>), if (e['id'] == 'fx-1') 'premium': true})
+          .toList();
+      backend.routes['GET /servers/'] = (_) => json(200, now);
+      await connect(tester);
+      expect(find.text('This server is for Premium.'), findsOneWidget);
+      expect(find.text('Upgrade'), findsOneWidget);
+    });
+
     testWidgets('a busy server shows its words without Upgrade', (tester) async {
       await openApp(tester, Backend({'POST /servers/*/config/': answer('config_busy')}));
       await connect(tester);

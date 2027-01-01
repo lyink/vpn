@@ -276,7 +276,18 @@ class VpnNotifier extends Notifier<VpnState> {
       // A 403 may be Premium or today's limit. Asking tells which.
       var upgrade = false;
       if (refused?.status == 403 && server != null) {
-        final access = await _access(server);
+        // Staff may have made this server Premium after the list loaded, so
+        // look at the list as it is now before deciding what caused the 403.
+        var current = server;
+        ref.invalidate(serversProvider);
+        try {
+          final fresh = await ref.read(serversProvider.future).timeout(_checkTimeout);
+          current = fresh.firstWhere((s) => s.id == server.id, orElse: () => server);
+        } catch (_) {
+          // Keep what we had.
+        }
+        if (!ref.mounted || failed != _run) return;
+        final access = await _access(current);
         if (!ref.mounted || failed != _run) return;
         upgrade = access == Access.premiumEnded || access == Access.limitReached;
       }
