@@ -148,6 +148,35 @@ a token or a configuration.
 Before Google Play: use an organization account, fill in the VpnService
 declaration, and check TCRA's rules on VPNs.
 
+## Release
+
+A release build stops unless it has an https `API_BASE_URL` and the upload key,
+so a demo app can't be published by mistake. Debug builds can still be the demo.
+
+1. Make the upload keystore once, outside this folder, and choose its password yourself
+   (keytool is in Android Studio's `jbr\bin`):
+   ```
+   keytool -genkeypair -v -keystore C:\Users\you\keys\ngaovpn-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Create `android/key.properties`. Git ignores it, and `*.jks`:
+   ```
+   storeFile=C:/Users/you/keys/ngaovpn-upload.jks
+   storePassword=...
+   keyAlias=upload
+   keyPassword=...
+   ```
+3. Build:
+   ```
+   flutter build appbundle --release --dart-define=API_BASE_URL=https://vpn.thevisiontrader.com/v1
+   ```
+4. **Back up the keystore and its passwords** somewhere safe and separate (a
+   password manager and an offline copy). With Play App Signing, a lost upload
+   key can be reset through Google, but it takes days.
+
+In a release build the demo code is left out: a search of the compiled code
+found no demo servers, demo plans or "Demo data" labels. "Asha Mushi" and
+"asha@example.com" remain only as hints in the sign-up form.
+
 ## Test on a real phone
 
 With USB debugging on and the app built against your backend (see above):
