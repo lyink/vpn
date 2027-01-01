@@ -1,8 +1,29 @@
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing comes from android/key.properties, which Git ignores:
+//   storeFile=C:/Users/you/keys/ngaovpn-upload.jks
+//   storePassword=...
+//   keyAlias=upload
+//   keyPassword=...
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+// The --dart-define values, which Flutter passes base64-encoded.
+val dartDefines: Map<String, String> = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.filter { it.isNotBlank() }
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.associate { it.substringBefore("=") to it.substringAfter("=", "") }
+    ?: emptyMap()
 
 android {
     namespace = "tz.co.ngaovpn.ngao_vpn"
@@ -30,11 +51,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never the debug key: without key.properties a release build stops (below).
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }
@@ -52,4 +83,25 @@ flutter {
 dependencies {
     implementation("com.wireguard.android:tunnel:1.0.20260102")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+
+// A release build must talk to the live backend and be signed with the upload
+// key. Without API_BASE_URL the app would be the demo, so the build stops.
+// Debug builds stay free to run as the demo.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        val api = dartDefines["API_BASE_URL"].orEmpty()
+        if (!api.startsWith("https://")) {
+            throw GradleException(
+                "Release builds need --dart-define=API_BASE_URL=https://<your API>/v1 " +
+                    "(got ${if (api.isEmpty()) "none" else "a non-https address"}). " +
+                    "Without it the app would be the demo."
+            )
+        }
+        if (keyProperties.isEmpty()) {
+            throw GradleException(
+                "Release builds need android/key.properties with the upload keystore. See README.md, Release."
+            )
+        }
+    }
 }
