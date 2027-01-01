@@ -12,6 +12,7 @@ urlpatterns = [
     path('auth/login/', accounts.Login.as_view()),
     path('auth/password-reset/', accounts.PasswordReset.as_view()),
     path('auth/guest/', accounts.Guest.as_view()),
+    path('auth/google/', accounts.GoogleLogin.as_view()),
     path('auth/logout/', accounts.Logout.as_view()),
     path('me/', accounts.Me.as_view()),
     path('push/', accounts.Push.as_view()),

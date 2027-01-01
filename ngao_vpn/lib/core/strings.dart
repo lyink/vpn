@@ -68,6 +68,8 @@ class S {
   String get badPassword => _('Enter your password.', 'Weka nenosiri lako.');
   String get badCode => _('Enter all 6 digits.', 'Weka tarakimu zote 6.');
   String get mustAgree => _('Tick the box to continue.', 'Weka alama kwenye kisanduku ili uendelee.');
+  String get googleFailed => _('Google sign-in didn’t work. Try again, or use another way to sign in.',
+      'Kuingia kwa Google hakukufaulu. Jaribu tena, au tumia njia nyingine kuingia.');
   String get demoCode => _('Demo: any 6 digits work.', 'Mfano: tarakimu zozote 6 zinafaa.');
 
   // Home

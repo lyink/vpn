@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/strings.dart';
+import '../data/google_auth.dart';
 import '../core/theme.dart';
 import '../state/settings.dart';
 import '../state/vpn.dart';
@@ -19,6 +20,7 @@ class ProfileScreen extends ConsumerWidget {
     final api = ref.read(repositoryProvider);
     final account = ref.read(accountProvider.notifier);
     final tabs = ref.read(tabProvider.notifier);
+    final google = ref.read(googleAuthProvider);
     if (delete) {
       await api.deleteAccount();
     } else {
@@ -29,6 +31,7 @@ class ProfileScreen extends ConsumerWidget {
       }
     }
     await vpn.disconnect();
+    await google.signOut(); // So the next sign-in lets them choose an account
     tabs.go(TabNotifier.home);
     account.clear();
   }

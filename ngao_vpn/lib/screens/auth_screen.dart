@@ -8,6 +8,7 @@ import '../core/config.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
+import '../data/google_auth.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../state/settings.dart';
@@ -88,6 +89,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         _code.clear();
         if (_mode != _Mode.code) _before = _mode;
         _go(_Mode.code);
+      });
+
+  Future<void> _google() => _run((api) async {
+        final String? token;
+        try {
+          token = await ref.read(googleAuthProvider).idToken();
+        } on GoogleAuthError {
+          if (mounted) say(context, context.s.googleFailed);
+          return;
+        }
+        if (token == null) return; // The picker was closed
+        _enter(await api.loginGoogle(token));
       });
 
   void _submit() {
@@ -250,10 +263,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         Expanded(child: Divider(color: c.line)),
                       ]),
                     ),
-                    // Google and Apple need their own SDKs, so they show in the demo only.
-                    if (AppConfig.demo) ...[
-                      NgaoOutlineButton(s.google, onTap: _demoSignIn),
+                    // Google is live when the build has a web client ID. Apple needs
+                    // its own SDK, so it shows in the demo only.
+                    if (AppConfig.demo || AppConfig.googleSignIn) ...[
+                      NgaoOutlineButton(s.google, onTap: AppConfig.demo ? _demoSignIn : _google),
                       const SizedBox(height: 10),
+                    ],
+                    if (AppConfig.demo) ...[
                       NgaoOutlineButton(s.apple, onTap: _demoSignIn),
                       const SizedBox(height: 10),
                     ],

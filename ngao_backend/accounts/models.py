@@ -33,6 +33,8 @@ class User(AbstractBaseUser):
     name = models.CharField(max_length=80, blank=True)
     phone = models.CharField(max_length=13, unique=True, null=True, blank=True)
     email = models.EmailField(unique=True, null=True, blank=True)
+    # Google's stable account id ("sub"), set on the first Google sign-in.
+    google_sub = models.CharField(max_length=64, unique=True, null=True, blank=True)
     is_guest = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     role = models.CharField(max_length=10, choices=ROLES, blank=True, db_index=True)

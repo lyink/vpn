@@ -26,6 +26,7 @@ abstract class Repository {
   Future<Account> loginEmail(String email, String password);
   Future<void> requestReset(String email);
   Future<Account> guest();
+  Future<Account> loginGoogle(String idToken);
   Future<Account> me();
   Future<void> logout();
   Future<void> deleteAccount();
@@ -111,6 +112,10 @@ class ApiRepository implements Repository {
 
   @override
   Future<Account> guest() async => _signedIn(await _send('POST', '/auth/guest/', {}));
+
+  @override
+  Future<Account> loginGoogle(String idToken) async =>
+      _signedIn(await _send('POST', '/auth/google/', {'id_token': idToken}));
 
   @override
   Future<Account> me() async => Account.fromJson(await _send('GET', '/me/') as Map<String, dynamic>);
@@ -200,6 +205,8 @@ class DemoRepository implements Repository {
   Future<void> requestReset(String email) => _wait();
   @override
   Future<Account> guest() async => const Account(name: '', contact: '');
+  @override
+  Future<Account> loginGoogle(String idToken) => _wait().then((_) => _account);
   @override
   Future<Account> me() async => _account;
   @override

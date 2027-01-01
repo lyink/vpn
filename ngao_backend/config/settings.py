@@ -115,8 +115,11 @@ REST_FRAMEWORK = {
     'NUM_PROXIES': PROXY_COUNT,
     # Per address. Generous, because a mobile network puts many people behind one.
     'DEFAULT_THROTTLE_RATES': {'code': '60/hour', 'verify': '120/hour', 'login': '60/hour', 'reset': '30/hour',
-                               'guest': '40/hour', 'config': '60/min'},
+                               'guest': '40/hour', 'google': '60/hour', 'config': '60/min'},
 }
+
+# Google sign-in: the OAuth web client ID(s) the app signs in with, comma-separated. Empty turns it off.
+GOOGLE_CLIENT_IDS = [c.strip() for c in env('GOOGLE_CLIENT_IDS', '').split(',') if c.strip()]
 
 # Push notifications: path to the Firebase service account JSON. Empty sends nothing.
 FIREBASE_CREDENTIALS = env('FIREBASE_CREDENTIALS', '')

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ngao_vpn/data/models.dart';
 import 'package:ngao_vpn/data/repository.dart';
@@ -43,6 +45,28 @@ void main() {
     expect(account.premium, isFalse);
     expect(await secrets.read(Secrets.token), 'REDACTED');
     expect(backend.auth.single, isNull, reason: 'No token is sent before signing in');
+  });
+
+  test('Google sign-in sends the ID token and stores the session', () async {
+    await secrets.delete(Secrets.token);
+    String? sent;
+    backend.routes['POST /auth/google/'] = (r) {
+      sent = (jsonDecode(r.body) as Map<String, dynamic>)['id_token'] as String;
+      return json(200, {
+        'token': 'google-session',
+        'account': {'name': 'Asha Mushi', 'email': 'asha@example.com', 'phone': null, 'premium': false, 'premium_expires': null},
+      });
+    };
+    final account = await api.loginGoogle('a-google-id-token');
+    expect(sent, 'a-google-id-token');
+    expect((account.name, account.contact), ('Asha Mushi', 'asha@example.com'));
+    expect(await secrets.read(Secrets.token), 'google-session');
+    expect(backend.auth.single, isNull, reason: 'No token is sent before signing in');
+
+    backend.routes['POST /auth/google/'] = (_) => json(503, {'detail': 'Google sign-in isn’t available yet.'});
+    final e = await refusal(api.loginGoogle('x'));
+    expect(e.status, 503);
+    expect(ended, 0, reason: 'A refused sign-in is not an ended session');
   });
 
   test('me: free and Premium accounts', () async {

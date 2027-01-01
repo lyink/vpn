@@ -1,12 +1,12 @@
 from django.contrib.auth import authenticate
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import auth, services
+from . import auth, google, services
 from .models import AppToken, PushToken, User
 
 
@@ -131,3 +131,39 @@ class Push(APIView):
     def delete(self, request):
         PushToken.objects.filter(session=request.auth).delete()
         return Response(status=204)
+
+
+class GoogleOff(APIException):
+    status_code = 503
+    default_detail = 'Google sign-in isn’t available yet. Use another way to sign in.'
+
+
+class GoogleToken(serializers.Serializer):
+    id_token = serializers.CharField(max_length=4096)
+
+
+class GoogleLogin(Open):
+    """Signs in with the ID token from Google. Finds the account by Google id,
+    then by verified email, or makes a new one."""
+    throttle_scope = 'google'
+
+    def post(self, request):
+        if not google.is_ready():
+            raise GoogleOff()
+        try:
+            sub, email, name = google.verify(read(GoogleToken, request)['id_token'])
+        except google.GoogleError:
+            raise ValidationError('Google sign-in didn’t work. Please try again.')
+        user = User.objects.filter(google_sub=sub).first()
+        if user is None:
+            user = User.objects.filter(email=email).first()
+            if user is not None:
+                if user.google_sub:
+                    raise ValidationError('That email is linked to a different Google account.')
+                user.google_sub = sub
+                user.save(update_fields=['google_sub'])
+            else:
+                user = User.objects.create_user(email=email, name=name, google_sub=sub)
+        if not user.is_active:
+            raise PermissionDenied('This account is suspended. Contact support.')
+        return session(user)
